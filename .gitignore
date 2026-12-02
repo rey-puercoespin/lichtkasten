@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# lokal installierte Fremdbibliotheken (Leaflet usw.) – nicht ins Repository
+vendor/
+node_modules/
+
+# keine Fotos/Videos/Tracks und keine Pakete ins Repository
+tests/data/
+*.jpg
+*.jpeg
+*.JPG
+*.png
+*.webp
+*.heic
+*.mp4
+*.mov
+*.gpx
+*.tar.gz
+*.zip
+!docs/screenshots/*.jpg

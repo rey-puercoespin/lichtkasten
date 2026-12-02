@@ -1,0 +1,4 @@
+# Python-Pakete für Lichtkasten (pip install -r requirements.txt)
+# Zusätzlich nötig: ffmpeg (Programm, nicht über pip) – siehe README.
+Pillow>=9.1
+tomli>=2.0; python_version < "3.11"

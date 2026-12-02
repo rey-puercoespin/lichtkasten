@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Copyright (C) 2026 El Rey Puercoespín (github.com/rey-puercoespin) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Lichtkasten</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='3' width='22' height='18' rx='4' fill='%23336699'/%3E%3Ccircle cx='16.5' cy='8.5' r='2.5' fill='%23ffd34d'/%3E%3Cpath d='M3 18l6-7 4 4.5 2.5-2.5L21 18z' fill='%23fff'/%3E%3C/svg%3E">
+<script>
+  // Set the colour scheme before the first paint (no flash)
+  try { const t = JSON.parse(localStorage.getItem("lk.set.theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="icon-btn" id="btn-menu" data-i18n-title="Folders (M)" data-i18n-aria="Show/hide folder list">
+    <svg data-icon="menu"></svg>
+  </button>
+  <a class="icon-btn" id="btn-home" href="#/" data-i18n-title="Home (photo folder)" data-i18n-aria="Home">
+    <svg data-icon="home"></svg>
+  </a>
+  <a class="brand" href="#/">Lichtkasten</a>
+  <nav class="crumbs" id="crumbs" data-i18n-aria="Path"></nav>
+  <div class="spacer"></div>
+  <form class="search" id="search-form" role="search">
+    <button type="button" class="icon-btn search-toggle" id="btn-search" data-i18n-title="Search (/)" data-i18n-aria="Search">
+      <svg data-icon="search"></svg>
+    </button>
+    <input type="search" id="search" data-i18n-placeholder="Search place or file name" data-i18n-aria="Search: place or file name" enterkeyhint="search" autocomplete="off">
+  </form>
+  <label class="zoom" data-i18n-title="Thumbnail size (Ctrl + mouse wheel)">
+    <svg data-icon="grid"></svg>
+    <input type="range" id="zoom" min="100" max="420" step="10" data-i18n-aria="Thumbnail size">
+  </label>
+  <label class="sort" data-i18n-title="Sort order">
+    <svg data-icon="sort"></svg>
+    <select id="sort" data-i18n-aria="Sort order">
+      <option value="taken-asc" data-i18n="Date ↑ (old → new)"></option>
+      <option value="taken-desc" data-i18n="Date ↓ (new → old)"></option>
+      <option value="name-asc" data-i18n="Name A → Z"></option>
+      <option value="name-desc" data-i18n="Name Z → A"></option>
+      <option value="mtime-asc" data-i18n="File date ↑ (old → new)"></option>
+      <option value="mtime-desc" data-i18n="File date ↓ (new → old)"></option>
+    </select>
+  </label>
+  <button class="icon-btn" id="btn-timeline" data-i18n-title="Timeline (Z)" data-i18n-aria="Show/hide timeline" aria-pressed="false">
+    <svg data-icon="timeline"></svg>
+  </button>
+  <button class="icon-btn" id="btn-map" data-i18n-title="Map (K)" data-i18n-aria="Show/hide map" aria-pressed="false">
+    <svg data-icon="map"></svg>
+  </button>
+  <div class="menu-wrap">
+    <button class="icon-btn" id="btn-settings" data-i18n-title="Settings" data-i18n-aria="Settings" aria-expanded="false">
+      <svg data-icon="settings"></svg>
+    </button>
+    <div class="menu" id="settings" hidden>
+      <label class="menu-row"><span>Language · Sprache · Idioma</span>
+        <select id="set-lang"><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option></select></label>
+      <label class="menu-row"><span data-i18n="Colour scheme"></span>
+        <select id="set-theme"><option value="system" data-i18n="same as system"></option><option value="light" data-i18n="light"></option><option value="dark" data-i18n="dark"></option></select></label>
+      <label class="menu-row"><span><span data-i18n="Times based on"></span><small data-i18n="for the timeline, day headings, “Date” sorting and the time filter"></small></span>
+        <select id="set-timeSource"><option value="taken" data-i18n="Capture time (metadata)"></option><option value="mtime" data-i18n="File date"></option></select></label>
+      <label class="menu-row"><span><span data-i18n="Data saver"></span><small data-i18n="smaller images and videos, e.g. over mobile data/VPN"></small></span>
+        <input type="checkbox" id="set-dataSaver"></label>
+      <label class="menu-row"><span data-i18n="Folder columns"></span>
+        <select id="set-folderCols"><option value="auto" data-i18n="automatic"></option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+      <label class="menu-row"><span data-i18n="Play Motion Photos"></span>
+        <select id="set-motionMode"><option value="off" data-i18n="not automatically"></option><option value="once" data-i18n="once"></option><option value="loop" data-i18n="in a loop"></option></select></label>
+      <label class="menu-row"><span><span data-i18n="Guess location from folder names"></span><small data-i18n="for photos without GPS, e.g. folder “2024 Norway” → Norway (via the OpenStreetMap place search)"></small></span>
+        <input type="checkbox" id="set-guessPlaces"></label>
+      <label class="menu-row"><span><span data-i18n="Filter in sync"></span><small data-i18n="Gallery, map and timeline show the same photos and folders: only what lies within the map area and the timeline period; the timeline adapts to the map area"></small></span>
+        <input type="checkbox" id="set-syncFilter"></label>
+      <label class="menu-row"><span><span data-i18n="Load map tiles directly"></span><small data-i18n="The browser loads the map itself from the tile server instead of through Lichtkasten (no cache)"></small></span>
+        <input type="checkbox" id="set-tilesDirect"></label>
+      <p class="menu-note" data-i18n="Settings apply to this device only."></p>
+    </div>
+  </div>
+</header>
+
+<aside class="sidebar" id="sidebar" data-i18n-aria="Folders">
+  <div class="tree" id="tree" role="tree"></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<section class="mapview" id="mapview" hidden data-i18n-aria="Map"></section>
+<section class="timeline" id="timeline" hidden data-i18n-aria="Timeline"></section>
+
+<main class="content" id="content">
+  <section class="folder-head" id="folder-head"></section>
+  <section class="subfolders" id="subfolders"></section>
+  <div class="filterbar" id="filterbar" hidden></div>
+  <section class="gallery" id="gallery" aria-live="polite"></section>
+  <p class="empty" id="empty" hidden></p>
+</main>
+
+<script type="module" src="/static/app.js"></script>
+<script type="module" src="/static/viewer.js"></script>
+</body>
+</html>
