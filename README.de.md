@@ -452,5 +452,8 @@ Ortssuche) haben eigene Lizenzen und Nutzungsbedingungen – siehe
 
 „Google“, „Pixel“ und „Google Fotos“ sind Marken der Google LLC. Lichtkasten ist ein
 unabhängiges Projekt und steht in keiner Verbindung zu Google.
+„Samsung“ und „Galaxy“ sind Marken der Samsung Electronics Co., Ltd.; auch zu Samsung besteht
+keine Verbindung. Produktnamen werden nur genannt, um zu beschreiben, welche Dateien
+Lichtkasten lesen kann.
 „Claude“ und „Anthropic“ sind Marken der Anthropic PBC; dieses Projekt ist kein Produkt von
 Anthropic.

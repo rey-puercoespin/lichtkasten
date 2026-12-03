@@ -456,5 +456,8 @@ have their own licences and terms of use – see [THIRD-PARTY.md](THIRD-PARTY.md
 
 “Google”, “Pixel” and “Google Photos” are trademarks of Google LLC. Lichtkasten is an
 independent project and is not affiliated with, endorsed or sponsored by Google.
+“Samsung” and “Galaxy” are trademarks of Samsung Electronics Co., Ltd.; Lichtkasten is likewise
+not affiliated with, endorsed or sponsored by Samsung. Product names are used only to describe
+which files Lichtkasten can read.
 “Claude” and “Anthropic” are trademarks of Anthropic PBC; this project is not an Anthropic
 product.

@@ -453,5 +453,7 @@ de lugares) tienen sus propias licencias y condiciones de uso; véase
 [THIRD-PARTY.es.md](THIRD-PARTY.es.md).
 
 «Google», «Pixel» y «Google Fotos» son marcas de Google LLC. Lichtkasten es un proyecto
-independiente y no está vinculado a Google. «Claude» y «Anthropic» son marcas de Anthropic PBC;
+independiente y no está vinculado a Google. «Samsung» y «Galaxy» son marcas de Samsung
+Electronics Co., Ltd.; Lichtkasten tampoco está vinculado a Samsung. Los nombres de productos
+solo se mencionan para describir qué archivos puede leer Lichtkasten. «Claude» y «Anthropic» son marcas de Anthropic PBC;
 este proyecto no es un producto de Anthropic.
