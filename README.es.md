@@ -13,7 +13,8 @@ muestran solo como imágenes normales:
 * Tracks GPX, línea de tiempo, búsqueda por lugar o nombre de archivo; la galería, el mapa y la línea de tiempo se filtran entre sí
 * Motion Photos (también con Ultra HDR; el vídeo HEVC se convierte automáticamente a H.264)
 * «Elegir la mejor foto» del vídeo motion y exportarla a la carpeta que se desee
-* Panoramas y Photo Spheres en 3D, aunque solo cubran un segmento de la esfera
+* Panoramas y Photo Spheres en 3D, aunque solo cubran un segmento de la esfera; también
+  panoramas unidos con Hugin y (estimados) panoramas de otros móviles como Samsung
 * Modo de ahorro de datos para el acceso con datos móviles/VPN
 * Interfaz en inglés, alemán y español
 
@@ -256,6 +257,19 @@ otro toque/clic los vuelve a mostrar. Los Motion Photos se reproducen una vez al
 panoramas se abren en 3D: arrastrar para mirar alrededor, `P` alterna entre 3D y plano,
 `Espacio` = giro automático.
 
+Qué panoramas se abren en 3D:
+
+* **con geometría exacta:** panoramas y Photo Spheres de Google Pixel (y todo lo que tenga
+  metadatos GPano), así como panoramas unidos con **Hugin** (proyección equirrectangular,
+  cilíndrica o Mercator, leída del comentario que Hugin escribe en el archivo).
+* **estimados:** panoramas sin esos datos, p. ej. de móviles **Samsung** u otras aplicaciones
+  de cámara. Lichtkasten estima el ángulo de visión a partir de la relación de aspecto y la
+  distancia focal; el distintivo muestra entonces «≈». La opción «3D para panoramas sin
+  metadatos» de los ajustes lo controla: *desactivado*, *panoramas reconocibles*
+  (predeterminado: nombre de archivo con PANO/Panorama o la marca de panorama de Samsung) o
+  *todas las imágenes panorámicas* (relación de aspecto de 2,5 : 1 o más). Si un panorama
+  estimado se ve estirado o comprimido, `P` lo muestra plano.
+
 **Elegir la mejor foto** (Motion Photos, tecla `B`): tira con todos los fotogramas del vídeo
 motion; la imagen fija original está marcada en amarillo. Tocar/arrastrar elige un fotograma;
 `,`/`.` o `←`/`→` avanzan fotograma a fotograma. **Exportar** (tecla `E`) guarda el fotograma
@@ -406,6 +420,15 @@ pueden faltar. La dirección de la brújula solo mediante `PoseHeadingDegrees` (
 de la esfera completa); `InitialViewHeadingDegrees` es una coordenada del panorama, no una
 dirección de brújula. El ancho/alto EXIF puede ser 0 → el tamaño se lee de la cabecera JPEG. El
 XMP extendido puede contener una segunda imagen en Base64 sin relleno (se ignora).
+
+**Panoramas de otras fuentes:** Hugin solo escribe GPano en la salida equirrectangular; con
+otras proyecciones escribe en el `UserComment` EXIF, p. ej., `Projection: Cylindrical (1)` y
+`FOV: 230 x 40`. El ángulo de visión es el de antes de recortar: si la relación de aspecto no
+encaja, se usa la dirección más estrecha. Los panoramas de Samsung no contienen ningún ángulo,
+solo una entrada `Panorama_Shot_Info` en el anexo de Samsung (`SEFT`) al final del archivo. Las
+estimaciones suponen una proyección cilíndrica con el horizonte en el centro; la altura de la
+imagen corresponde a aproximadamente el 90 % del ángulo de visión de una sola toma (móvil: lado
+largo, en vertical; cámara: lado corto), calculado a partir de `FocalLengthIn35mmFilm`.
 
 ## API
 

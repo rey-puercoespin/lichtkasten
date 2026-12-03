@@ -5,8 +5,14 @@
 Erkannte Arten (``kind``):
   photo   – normales Foto
   motion  – Motion Photo (JPEG + angehängtes MP4)
-  pano    – Panorama / Photo Sphere (equirektangular, ggf. nur Segment)
-  wide    – sehr breites Bild ohne GPano-Daten (flache Panorama-Ansicht)
+  pano    – Panorama / Photo Sphere mit bekannter Geometrie (GPano-XMP oder
+            Hugin-Angaben; equirektangular, zylindrisch oder Mercator)
+  wide    – sehr breites Bild ohne solche Angaben (flache Ansicht)
+
+Breite Bilder ohne Geometrie bekommen zusätzlich ``pano_guess``: eine
+geschätzte Geometrie (zylindrisch). Ob sie in 3D gezeigt wird, entscheidet die
+Oberfläche (Einstellung). ``pano_guess.hint`` = es gibt Hinweise, dass es ein
+Panorama ist (Dateiname PANO_…, Samsung-Panorama-Kennung).
   video   – eigenständige Videodatei
 
 Ein Motion Photo kann zugleich ein Panorama sein; dann ist ``kind`` =
@@ -15,6 +21,7 @@ Ein Motion Photo kann zugleich ein Panorama sein; dann ist ``kind`` =
 
 from __future__ import annotations
 
+import math
 import os
 import re
 from datetime import datetime, timezone
@@ -30,6 +37,7 @@ VIDEO_EXT = {".mp4", ".m4v", ".webm", ".mov", ".mkv"}
 MEDIA_EXT = IMAGE_EXT | VIDEO_EXT
 
 WIDE_RATIO = 2.5  # ab diesem Seitenverhältnis gilt ein Bild ohne GPano als "wide"
+HINT_RATIO = 1.8  # mit Panorama-Hinweis (Dateiname, Hersteller) reicht ein kleineres
 
 _PXL_NAME = re.compile(r"(?:PXL|IMG|VID|MVIMG)_(\d{8})_(\d{6})(\d{0,3})")
 
@@ -178,6 +186,110 @@ def pano_geometry(x: xmp_mod.Xmp, img_w: int, img_h: int) -> dict | None:
     }
 
 
+# Hugin schreibt in den EXIF-Kommentar z. B. "Projection: Cylindrical (1)\nFOV: 155 x 37"
+HUGIN_PROJ = {1: "cylindrical", 2: "equirectangular", 5: "mercator"}
+_HUGIN_PROJ_RE = re.compile(r"Projection:\s*[^\n(]*\((\d+)\)")
+_HUGIN_FOV_RE = re.compile(r"FOV:\s*([\d.]+)\s*x\s*([\d.]+)")
+_PANO_NAME = re.compile(r"(^|[_\-. ])(pano|panorama|panoramic)([_\-. \d]|$)", re.I)
+
+
+def _vert(projection: str, angle: float) -> float:
+    """Senkrechte Bildkoordinate (in Radiant-Einheiten der Breite) zu einem Höhenwinkel."""
+    if projection == "cylindrical":
+        return math.tan(angle)
+    if projection == "mercator":
+        return math.log(math.tan(math.pi / 4 + angle / 2))
+    return angle
+
+
+def _angle(projection: str, y: float) -> float:
+    if projection == "cylindrical":
+        return math.atan(y)
+    if projection == "mercator":
+        return 2 * math.atan(math.exp(y)) - math.pi / 2
+    return y
+
+
+def strip_geometry(projection: str, hfov: float, img_w: int, img_h: int, **extra) -> dict | None:
+    """Geometrie eines Panoramastreifens mit Horizont in der Bildmitte.
+
+    hfov in Grad; die Höhe ergibt sich aus der Projektion und dem Seitenverhältnis.
+    """
+    if not img_w or not img_h or hfov <= 0:
+        return None
+    hfov = min(hfov, 360.0)
+    if hfov >= 350:  # fast rundum: als geschlossenen Ring zeigen
+        hfov = 360.0
+    half = img_h / 2 * math.radians(hfov) / img_w
+    top = min(89.9, math.degrees(_angle(projection, half)))
+    r = lambda v: round(v, 3)
+    g = {
+        "projection": projection,
+        "full": hfov >= 360 and top >= 89.5,
+        "hfov": r(hfov), "vfov": r(2 * top),
+        "yaw_min": r(-hfov / 2), "yaw_max": r(hfov / 2),
+        "pitch_min": r(-top), "pitch_max": r(top),
+        "init_yaw": 0.0, "init_pitch": 0.0,
+        "pose_heading": None, "pose_pitch": None, "pose_roll": None,
+        "heading": None, "photosphere": False,
+        "crop": [0, 0, img_w, img_h], "full_size": [img_w, img_h],
+    }
+    g.update(extra)
+    return g
+
+
+def hugin_geometry(comment: str | None, img_w: int, img_h: int) -> dict | None:
+    """Geometrie aus dem Kommentar, den Hugin in das Panorama schreibt.
+
+    Hugin nennt den Bildwinkel vor dem Zuschneiden. Wurde nur in einer Richtung
+    zugeschnitten, passt das Seitenverhältnis nicht mehr dazu – dann gilt die
+    knappere Richtung.
+    """
+    if not comment:
+        return None
+    # manche Hugin-Versionen schreiben Zeilenumbrüche als "&\#xa;" bzw. "&#xa;"
+    comment = re.sub(r"&\\?#x[aA];", "\n", comment)
+    mp, mf = _HUGIN_PROJ_RE.search(comment), _HUGIN_FOV_RE.search(comment)
+    if not mp or not mf:
+        return None
+    proj = HUGIN_PROJ.get(int(mp[1]))
+    hfov, vfov = float(mf[1]), float(mf[2])
+    if not proj or not (0 < hfov <= 360 and 0 < vfov <= 180) or not img_h:
+        return None
+    # horizontaler Bildwinkel, der bei der vollen Höhe zum Seitenverhältnis passt
+    span = 2 * _vert(proj, math.radians(min(vfov, 179) / 2))
+    hfov = min(hfov, math.degrees(span * img_w / img_h))
+    return strip_geometry(proj, hfov, img_w, img_h, source="hugin")
+
+
+def _samsung_panorama(path: str, size: int) -> bool:
+    """Samsung-Kameras hängen einen „SEFT“-Block an; Panoramen enthalten dort
+    einen Eintrag „Panorama_Shot_Info“ (ohne Winkelangaben)."""
+    try:
+        with open(path, "rb") as f:
+            n = min(size, 256 * 1024)
+            f.seek(size - n)
+            tail = f.read(n)
+    except OSError:
+        return False
+    return b"Panorama_Shot_Info" in tail
+
+
+def guess_geometry(img_w: int, img_h: int, focal35: float | None, phone: bool, **extra) -> dict | None:
+    """Grobe Schätzung für Panoramen ohne Geometrie-Angaben (zylindrisch).
+
+    Die Bildhöhe entspricht ungefähr dem Bildwinkel einer Einzelaufnahme:
+    Handy-Panoramen werden hochkant aufgenommen (lange Seite, 36 mm im
+    Kleinbildäquivalent), Kamera-Panoramen meist quer (kurze Seite, 24 mm).
+    Beim Zusammensetzen geht oben und unten etwas verloren.
+    """
+    side = 36 if phone else 24
+    f35 = focal35 if focal35 and 8 <= focal35 <= 400 else (28 if phone else 35)
+    vfov = 2 * math.atan(side / 2 / f35) * 0.9
+    hfov = math.degrees(img_w / img_h * 2 * math.tan(vfov / 2))
+    return strip_geometry("cylindrical", hfov, img_w, img_h, estimated=True, **extra)
+
+
 # ------------------------------------------------------------------ Analyse
 
 def analyze(path: str) -> dict:
@@ -237,7 +349,8 @@ def _apply_exif(info: dict, ex: dict) -> None:
 def _analyze_jpeg(path: str, info: dict) -> None:
     hdr = jpeg.read_header_path(path)
     info["width"], info["height"] = hdr.width, hdr.height
-    _apply_exif(info, exif_mod.parse(hdr.exif))
+    ex = exif_mod.parse(hdr.exif)
+    _apply_exif(info, ex)
     x = xmp_mod.parse(hdr.xmp)
 
     info["kind"] = "photo"
@@ -251,6 +364,22 @@ def _analyze_jpeg(path: str, info: dict) -> None:
 
     # Panorama: Breite/Höhe des gespeicherten Bildes (vor EXIF-Drehung)
     pano = pano_geometry(x, hdr.width, hdr.height)
+    if not pano and ex.get("orientation", 1) < 5:
+        pano = hugin_geometry(ex.get("comment"), hdr.width, hdr.height)
+    if not pano and ex.get("orientation", 1) < 5 and info["kind"] == "photo" \
+            and hdr.width >= HINT_RATIO * hdr.height:
+        # keine Geometrie: Schätzung anbieten (die Oberfläche entscheidet)
+        samsung = (ex.get("make") or "").lower().startswith("samsung") \
+            and _samsung_panorama(path, info["size"])
+        named = bool(_PANO_NAME.search(os.path.splitext(info["name"])[0]))
+        gpano = bool(x.get("GPano:UsePanoramaViewer") or x.get("GPano:ProjectionType"))
+        hugin = (ex.get("software") or "").lower().startswith("hugin")
+        hint = samsung or named or gpano or hugin
+        if hint or hdr.width >= WIDE_RATIO * hdr.height:
+            phone = samsung or named or bool(re.match(r"(samsung|google|apple|huawei|xiaomi|oneplus|motorola|sony|lg|oppo|honor|nokia)",
+                                                     (ex.get("make") or "").lower()))
+            info["pano_guess"] = guess_geometry(hdr.width, hdr.height, ex.get("focal35"), phone,
+                                                hint=hint, source="samsung" if samsung else "name" if named else "wide")
     if pano:
         info["kind"] = "pano"
         info["pano"] = pano

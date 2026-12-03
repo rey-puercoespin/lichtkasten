@@ -17,6 +17,7 @@ T_MAKE, T_MODEL, T_ORIENT, T_DATETIME = 0x010F, 0x0110, 0x0112, 0x0132
 T_EXPOSURE, T_FNUMBER, T_ISO = 0x829A, 0x829D, 0x8827
 T_DTO, T_OFFSET_DTO, T_SUBSEC_DTO = 0x9003, 0x9011, 0x9291
 T_FOCAL, T_FOCAL35, T_LENS = 0x920A, 0xA405, 0xA434
+T_DESCRIPTION, T_SOFTWARE, T_USERCOMMENT = 0x010E, 0x0131, 0x9286
 
 
 def _num(v):
@@ -49,6 +50,23 @@ def _str(v) -> str | None:
         v = v.decode(errors="ignore")
     v = str(v).strip("\x00 ").strip()
     return v or None
+
+
+def _comment(v) -> str | None:
+    """EXIF-UserComment: 8 Byte Zeichensatz-Kennung, dann Text (ASCII oder UTF-16)."""
+    if v is None:
+        return None
+    if isinstance(v, str):
+        return _str(v)
+    code, body = bytes(v[:8]), bytes(v[8:])
+    if code.startswith(b"UNICODE"):
+        le, be = body.decode("utf-16-le", "ignore"), body.decode("utf-16-be", "ignore")
+        text = le if sum(c.isascii() for c in le) >= sum(c.isascii() for c in be) else be
+    elif code.startswith((b"ASCII", b"\x00\x00\x00\x00")) or not code.strip(b"\x00"):
+        text = body.decode("utf-8", "ignore")
+    else:  # ohne Kennung geschrieben
+        text = bytes(v).decode("utf-8", "ignore")
+    return _str(text)
 
 
 def parse_datetime(dt: str | None, subsec: str | None = None,
@@ -105,6 +123,9 @@ def parse(raw: bytes | None) -> dict:
     out["iso"] = int(iso[0] if isinstance(iso, tuple) else iso) if iso else None
     out["focal"] = _num(sub.get(T_FOCAL))
     out["focal35"] = _num(sub.get(T_FOCAL35))
+    out["software"] = _str(ex.get(T_SOFTWARE))
+    # Freitext; Hugin schreibt hier Projektion und Bildwinkel hinein
+    out["comment"] = "\n".join(filter(None, (_comment(sub.get(T_USERCOMMENT)), _str(ex.get(T_DESCRIPTION))))) or None
 
     if gps:
         lat = _dms(gps.get(2), gps.get(1))

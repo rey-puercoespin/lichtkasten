@@ -648,7 +648,8 @@ class Viewer {
         diffDays >= 1 ? el("small", { class: "i-warn" }, " · " + tn(diffDays < 2 ? 1 : Math.round(diffDays), "differs from capture time by {n} day", "differs from capture time by {n} days")) : null);
     }
     const kinds = { photo: t("Photo"), motion: t("Motion Photo"), pano: it.pano?.photosphere ? "Photo Sphere" : t("Panorama"), wide: t("Wide image"), video: t("Video") };
-    row(t("Type"), kinds[it.kind] || it.kind, it.ultrahdr ? " · Ultra HDR" : "", it.motion && it.kind === "pano" ? " · Motion" : "");
+    row(t("Type"), kinds[it.kind] || it.kind, it.ultrahdr ? " · Ultra HDR" : "", it.motion && it.kind === "pano" ? " · Motion" : "",
+      it.pano?.estimated ? " · " + t("geometry estimated") : it.pano?.source === "hugin" ? " · Hugin" : "");
     row(t("File"), el("span", { class: "i-break" }, it.name));
     const dir = it.path.includes("/") ? it.path.slice(0, it.path.lastIndexOf("/")) : "";
     if (dir) row(t("Folder"), el("span", { class: "i-break" }, dir));

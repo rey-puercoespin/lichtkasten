@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 El Rey Puercoespín (github.com/rey-puercoespin)
-// Panorama-Viewer für equirektangulare Bilder – auch Teilsegmente einer Kugel.
+// Panorama-Viewer für equirektangulare, zylindrische und Mercator-Bilder –
+// auch Teilsegmente einer Kugel.
 // Eigener WebGL2-Shader: jeder Bildschirmpunkt wird in eine Blickrichtung
 // umgerechnet und im Kugelausschnitt nachgeschlagen. Außerhalb des
 // Ausschnitts bleibt der Hintergrund dunkel; die Kamera wird so begrenzt,
@@ -17,8 +18,15 @@ uniform vec2 res;
 uniform float yaw, pitch, tanHalf, lod;
 uniform vec4 bounds;   // yawMin, yawMax, pitchMin, pitchMax (Radiant)
 uniform bool full;
+uniform int proj;      // 0 equirektangular, 1 zylindrisch, 2 Mercator
 out vec4 color;
 const float PI = 3.14159265359;
+// senkrechte Bildkoordinate zu einem Höhenwinkel
+float vert(float a) {
+  if (proj == 1) return tan(a);
+  if (proj == 2) return log(tan(PI / 4.0 + a / 2.0));
+  return a;
+}
 void main() {
   vec2 ndc = gl_FragCoord.xy / res * 2.0 - 1.0;
   vec3 d = normalize(vec3(ndc.x * tanHalf * res.x / res.y, ndc.y * tanHalf, -1.0));
@@ -31,7 +39,8 @@ void main() {
   float lat = asin(clamp(d.y, -1.0, 1.0));
   if (lon < bounds.x) lon += 2.0 * PI;
   float u = (lon - bounds.x) / (bounds.y - bounds.x);
-  float v = (bounds.w - lat) / (bounds.w - bounds.z);
+  float top = vert(bounds.w);
+  float v = (top - vert(clamp(lat, -1.5707, 1.5707))) / (top - vert(bounds.z));
   if (full) u = fract(u);
   if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0) { color = vec4(0.08, 0.08, 0.08, 1.0); return; }
   color = textureLod(tex, vec2(u, v), lod);
@@ -84,7 +93,7 @@ export class PanoViewer {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     this.u = {};
-    for (const n of ["tex", "res", "yaw", "pitch", "tanHalf", "lod", "bounds", "full"])
+    for (const n of ["tex", "res", "yaw", "pitch", "tanHalf", "lod", "bounds", "full", "proj"])
       this.u[n] = gl.getUniformLocation(prog, n);
   }
 
@@ -221,6 +230,7 @@ export class PanoViewer {
       gl.uniform1f(u.lod, Math.max(0, Math.log2(texelsPerRad * radPerPx)));
       gl.uniform4f(u.bounds, b.yawMin, b.yawMax, b.pitchMin, b.pitchMax);
       gl.uniform1i(u.full, this.full ? 1 : 0);
+      gl.uniform1i(u.proj, { cylindrical: 1, mercator: 2 }[this.info.projection] || 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
   }

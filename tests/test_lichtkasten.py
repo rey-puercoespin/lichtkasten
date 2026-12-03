@@ -8,6 +8,7 @@ echten Fotos benötigt.
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -111,6 +112,72 @@ class TestErkennung(unittest.TestCase):
             self.assertEqual(media.analyze(f.name)["kind"], "photo")
         finally:
             os.unlink(f.name)
+
+
+class TestPanoramaOhneGPano(unittest.TestCase):
+    """Samsung-Panoramen, Hugin-Ausgaben und geschätzte Geometrie."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def analyze(self, name, **kw):
+        p = os.path.join(self.tmp, name)
+        fixtures.make_wide(p, **kw)
+        return media.analyze(p)
+
+    def test_hugin_zylindrisch(self):
+        i = self.analyze("IMG_0001 - IMG_0006.jpg", size=(4000, 700),
+                         comment="Projection: Cylindrical (1)\nFOV: 180 x 60\nEv: 12.5")
+        self.assertEqual(i["kind"], "pano")
+        self.assertEqual(i["pano"]["projection"], "cylindrical")
+        self.assertEqual(i["pano"]["source"], "hugin")
+        self.assertAlmostEqual(i["pano"]["hfov"], 180, delta=0.1)
+        # zylindrisch: Höhe = Breite / Bildwinkel · 2·tan(halbe Höhe)
+        half = 700 / 2 * math.radians(180) / 4000
+        self.assertAlmostEqual(i["pano"]["pitch_max"], math.degrees(math.atan(half)), delta=0.01)
+
+    def test_hugin_maskierte_zeilenumbrueche(self):
+        i = self.analyze("a.jpg", size=(3000, 1000),
+                         comment="&\\#xa;Projection: Cylindrical (1)&\\#xa;FOV: 150 x 61&\\#xa;Ev: 13.68")
+        self.assertEqual((i["kind"], i["pano"]["hfov"]), ("pano", 150.0))
+
+    def test_hugin_zugeschnitten(self):
+        # FOV vor dem Zuschneiden (360 x 60) passt nicht zum Seitenverhältnis 3:1 -> kleiner
+        i = self.analyze("rund.jpg", size=(3000, 1000), comment="Projection: Equirectangular (2)\nFOV: 360 x 60")
+        self.assertLess(i["pano"]["hfov"], 200)
+
+    def test_samsung_panorama(self):
+        trailer = b"\x00" * 64 + b"Panorama_Shot_Info" + b"\x00" * 16 + b"SEFH\x00\x00\x00\x00SEFT"
+        i = self.analyze("PANO_20200101_120000.jpg", make="SAMSUNG", model="SM-X000", focal35=31,
+                         trailer=trailer)
+        self.assertEqual(i["kind"], "wide")
+        g = i["pano_guess"]
+        self.assertTrue(g["hint"] and g["estimated"])
+        self.assertEqual(g["source"], "samsung")
+        self.assertTrue(150 < g["hfov"] < 300, g["hfov"])
+
+    def test_handy_ohne_brennweite(self):
+        # manche Samsung-Handys schreiben nur Hersteller, Modell und Datum
+        i = self.analyze("PANO_20200101_120001.jpg", size=(2520, 704), make="samsung", model="SM-X000")
+        g = i["pano_guess"]
+        self.assertTrue(g["hint"])
+        self.assertTrue(200 < g["hfov"] < 260, g["hfov"])
+
+    def test_nur_breit(self):
+        i = self.analyze("strand.jpg", size=(3000, 900))
+        self.assertFalse(i["pano_guess"]["hint"])
+        i = self.analyze("normal.jpg", size=(1600, 1000))
+        self.assertNotIn("pano_guess", i)
+        # mit Panorama-Namen reicht ein geringeres Seitenverhältnis
+        i = self.analyze("Panorama Hafen.jpg", size=(2000, 1000))
+        self.assertTrue(i["pano_guess"]["hint"])
+
+    def test_rundum(self):
+        i = self.analyze("PANO_rund.jpg", size=(8000, 1000), focal35=26)
+        self.assertEqual(i["pano_guess"]["hfov"], 360)
 
 
 class TestGpx(unittest.TestCase):

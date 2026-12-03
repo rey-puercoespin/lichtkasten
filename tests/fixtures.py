@@ -30,11 +30,12 @@ def _jpeg(size=(640, 360), color=(90, 140, 200), exif=None) -> bytes:
     return buf.getvalue()
 
 
-def exif_data(taken="2024:06:01 12:00:00", offset="+02:00", gps=None, model="Testkamera"):
+def exif_data(taken="2024:06:01 12:00:00", offset="+02:00", gps=None, model="Testkamera",
+              make="Testhersteller", sub=None):
     ex = Image.Exif()
-    ex[0x010F] = "Testhersteller"
+    ex[0x010F] = make
     ex[0x0110] = model
-    ex[0x8769] = {0x9003: taken, 0x9011: offset}
+    ex[0x8769] = {0x9003: taken, 0x9011: offset, **(sub or {})}
     if gps:
         g = {}
         for k, v, pos, neg in ((2, gps[0], "N", "S"), (4, gps[1], "E", "W")):
@@ -102,3 +103,15 @@ def make_pano(path, full=(8000, 4000), crop=(3000, 1500, 2000, 1000), pose_headi
 def make_photo(path, gps=None, taken="2024:06:01 12:00:00", size=(400, 300)):
     with open(path, "wb") as f:
         f.write(_jpeg(size, exif=exif_data(taken=taken, gps=gps)))
+
+
+def make_wide(path, size=(3000, 840), make="Testhersteller", model="Testkamera",
+              focal35=None, comment=None, trailer=b""):
+    """Breites Bild ohne GPano – wahlweise mit Hugin-Kommentar oder Samsung-Anhang."""
+    sub = {}
+    if focal35:
+        sub[0xA405] = focal35
+    if comment:
+        sub[0x9286] = b"ASCII\x00\x00\x00" + comment.encode()
+    with open(path, "wb") as f:
+        f.write(_jpeg(size, exif=exif_data(make=make, model=model, sub=sub)) + trailer)

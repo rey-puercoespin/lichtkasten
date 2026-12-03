@@ -256,4 +256,11 @@ export const DICT = {
   "Satellite (Esri World Imagery)": { de: "Satellit (Esri World Imagery)", es: "Satélite (Esri World Imagery)" },
   "Hiking trails (Waymarked Trails)": { de: "Wanderwege (Waymarked Trails)", es: "Senderos (Waymarked Trails)" },
   "Cycling routes (Waymarked Trails)": { de: "Radwege (Waymarked Trails)", es: "Rutas en bici (Waymarked Trails)" },
+  "estimated": { de: "geschätzt", es: "estimado" },
+  "geometry estimated": { de: "Geometrie geschätzt", es: "geometría estimada" },
+  "3D for panoramas without metadata": { de: "3D für Panoramen ohne Metadaten", es: "3D para panoramas sin metadatos" },
+  "The field of view is estimated from the aspect ratio and focal length, so the 3D view may look slightly stretched or squashed": { de: "Der Bildwinkel wird aus Seitenverhältnis und Brennweite geschätzt – die 3D-Ansicht kann daher etwas gestreckt oder gestaucht wirken", es: "El ángulo de visión se estima a partir de la relación de aspecto y la distancia focal, por lo que la vista 3D puede verse algo estirada o comprimida" },
+  "off": { de: "aus", es: "desactivado" },
+  "recognizable panoramas": { de: "erkennbare Panoramen", es: "panoramas reconocibles" },
+  "all wide images": { de: "alle Breitbilder", es: "todas las imágenes panorámicas" },
 };

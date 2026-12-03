@@ -12,7 +12,8 @@ special formats of Google Pixel phones, which most viewers show only as plain pi
 * GPX tracks, timeline, search by place or file name – gallery, map and timeline can filter each other
 * Motion Photos (also with Ultra HDR; HEVC video is transcoded to H.264 automatically)
 * “Pick best shot” from the motion video and export to a folder of your choice
-* Panoramas and Photo Spheres in 3D – even if they cover only a segment of the sphere
+* Panoramas and Photo Spheres in 3D – even if they cover only a segment of the sphere; also
+  panoramas stitched with Hugin and (estimated) panoramas from other phones such as Samsung
 * Data saver mode for access over mobile data/VPN
 * Interface in English, German and Spanish
 
@@ -252,6 +253,18 @@ brings them back.
 Motion Photos play once when opened (`Space` = again). Panoramas open in 3D:
 drag to look around, `P` switches between 3D and flat, `Space` = automatic panning.
 
+Which panoramas open in 3D:
+
+* **with exact geometry:** Google Pixel panoramas and Photo Spheres (and everything else with
+  GPano metadata), and panoramas stitched with **Hugin** (equirectangular, cylindrical or
+  Mercator projection – read from the comment Hugin writes into the file).
+* **estimated:** panoramas without such metadata, e.g. from **Samsung** phones or other camera
+  apps. Lichtkasten estimates the field of view from the aspect ratio and the focal length;
+  the badge then shows “≈”. The settings entry “3D for panoramas without metadata” controls this:
+  *off*, *recognizable panoramas* (default: file name with PANO/Panorama or the Samsung panorama
+  marker) or *all wide images* (aspect ratio of 2.5 : 1 or more). If an estimated panorama looks
+  stretched or squashed, `P` shows it flat.
+
 **Pick best shot** (Motion Photos, key `B`): a film strip with all frames of the motion video;
 the original still is marked yellow. Tap/drag selects a frame, `,`/`.` or `←`/`→` go frame by
 frame. **Export** (key `E`) saves the selected frame (video resolution, with date/GPS/camera of
@@ -394,6 +407,15 @@ may be missing. Compass direction only via `PoseHeadingDegrees` (relative to the
 full sphere); `InitialViewHeadingDegrees` is a panorama coordinate, not a compass direction.
 EXIF width/height may be 0 → the size is read from the JPEG header. Extended XMP may contain a
 second image as Base64 without padding (ignored).
+
+**Panoramas from other sources:** Hugin writes GPano only for equirectangular output; for other
+projections it writes `Projection: Cylindrical (1)` and `FOV: 230 x 40` into the EXIF
+`UserComment`. The field of view is the value before cropping, so if the aspect ratio does not
+fit, the narrower direction is used. Samsung panoramas carry no angles at all, only an entry
+`Panorama_Shot_Info` in the Samsung trailer (`SEFT`) at the end of the file. Estimates assume a
+cylindrical projection with the horizon in the middle; the height of the picture corresponds to
+roughly 90 % of the field of view of a single shot (phones: long side, upright; cameras: short
+side), calculated from `FocalLengthIn35mmFilm`.
 
 ## API
 

@@ -27,10 +27,18 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export async function api(endpoint, params = {}) {
   const url = "/api/" + endpoint + "?" + new URLSearchParams(params);
   const r = await fetch(url);
-  const data = await r.json().catch(() => null);
+  const data = await r.text().then((s) => JSON.parse(s, adoptPanoGuess)).catch(() => null);
   if (!data) throw new Error(t("Invalid response from server"));
   if (!r.ok) throw new Error(data.error ? tErr(data.error) : r.statusText);
   return data;
+}
+// Breite Bilder ohne Panorama-Angaben: geschätzte Geometrie nach Einstellung verwenden
+function adoptPanoGuess(k, v) {
+  if (v && typeof v === "object" && v.pano_guess && !v.pano && !v.rot) {
+    const mode = settings.get("panoGuess");
+    if (mode === "all" || (mode === "hint" && v.pano_guess.hint)) { v.kind = "pano"; v.pano = v.pano_guess; }
+  }
+  return v;
 }
 // Bild-/Video-Adressen; im Datensparmodus automatisch die kleinen Varianten
 export const imageUrl = (it, v = "thumb") =>
@@ -496,9 +504,10 @@ function tile(it, w, h) {
 
 function badgeFor(it) {
   if (it.kind === "pano") {
-    const full = it.pano?.full;
-    return el("span", { class: "badge", title: full ? t("360° panorama") : t("Panorama {deg}°", { deg: Math.round(it.pano.hfov) }) },
-      svg(full ? ICONS.sphere : ICONS.pano), full ? "360°" : `${Math.round(it.pano.hfov)}°`);
+    const full = it.pano?.full, est = it.pano?.estimated ? "≈" : "";
+    const title = full ? t("360° panorama") : t("Panorama {deg}°", { deg: Math.round(it.pano.hfov) });
+    return el("span", { class: "badge", title: est ? title + " (" + t("estimated") + ")" : title },
+      svg(full ? ICONS.sphere : ICONS.pano), est + (full ? "360°" : `${Math.round(it.pano.hfov)}°`));
   }
   if (it.kind === "wide") return el("span", { class: "badge", title: t("Wide image") }, svg(ICONS.pano));
   if (it.kind === "motion") return el("span", { class: "badge", title: t("Motion Photo") }, svg(ICONS.motion));
@@ -611,7 +620,7 @@ function initSettings() {
   });
   document.addEventListener("click", (e) => { if (!e.target.closest(".menu-wrap")) close(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-  for (const key of ["lang", "dataSaver", "folderCols", "motionMode", "tilesDirect", "theme", "guessPlaces", "syncFilter", "timeSource"]) {
+  for (const key of ["lang", "dataSaver", "folderCols", "motionMode", "panoGuess", "tilesDirect", "theme", "guessPlaces", "syncFilter", "timeSource"]) {
     const input = $("#set-" + key);
     const val = settings.get(key);
     if (input.type === "checkbox") input.checked = !!val; else input.value = String(val);
@@ -621,7 +630,7 @@ function initSettings() {
   document.addEventListener("lk:settings", (e) => {
     if (e.detail.key === "folderCols") applyFolderCols();
     if (e.detail.key === "dataSaver") renderGallery();
-    if (e.detail.key === "tilesDirect" || e.detail.key === "lang") location.reload();
+    if (["tilesDirect", "lang", "panoGuess"].includes(e.detail.key)) location.reload();
     if (e.detail.key === "theme") applyTheme();
     if (e.detail.key === "guessPlaces" || e.detail.key === "timeSource") route();
     if (e.detail.key === "syncFilter") document.dispatchEvent(new CustomEvent("lk:filters", { detail: { changed: ["map", "time"] } }));

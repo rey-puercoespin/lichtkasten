@@ -13,7 +13,8 @@ einfache Bilder zeigen:
 * GPX-Tracks, Zeitleiste, Suche nach Ort oder Dateiname – Galerie, Karte und Zeitleiste filtern sich gegenseitig
 * Motion Photos (auch mit Ultra HDR; HEVC-Video wird automatisch nach H.264 umkodiert)
 * „Bestes Foto wählen“ aus dem Motion-Video und Export in einen frei wählbaren Ordner
-* Panoramen und Photo Spheres in 3D – auch wenn sie nur ein Segment der Kugel abdecken
+* Panoramen und Photo Spheres in 3D – auch wenn sie nur ein Segment der Kugel abdecken; auch
+  mit Hugin zusammengesetzte und (geschätzt) Panoramen anderer Handys wie Samsung
 * Datensparmodus für den Zugriff über Mobilfunk/VPN
 * Oberfläche auf Englisch, Deutsch und Spanisch
 
@@ -256,6 +257,18 @@ sehen), nochmal tippen/klicken blendet sie wieder ein.
 Motion Photos spielen beim Öffnen einmal ab (`Leertaste` = erneut). Panoramen öffnen in 3D:
 ziehen zum Umschauen, `P` wechselt zwischen 3D und flach, `Leertaste` = automatischer Schwenk.
 
+Welche Panoramen in 3D öffnen:
+
+* **mit genauer Geometrie:** Panoramen und Photo Spheres von Google Pixel (und alles andere mit
+  GPano-Metadaten) sowie mit **Hugin** zusammengesetzte Panoramen (equirektangulare,
+  zylindrische oder Mercator-Projektion – aus dem Kommentar, den Hugin in die Datei schreibt).
+* **geschätzt:** Panoramen ohne solche Angaben, z. B. von **Samsung**-Handys oder anderen
+  Kamera-Apps. Lichtkasten schätzt den Bildwinkel aus Seitenverhältnis und Brennweite; das
+  Symbol zeigt dann „≈“. Der Eintrag „3D für Panoramen ohne Metadaten“ in den Einstellungen
+  steuert das: *aus*, *erkennbare Panoramen* (Voreinstellung: Dateiname mit PANO/Panorama oder
+  die Samsung-Panorama-Kennung) oder *alle Breitbilder* (Seitenverhältnis ab 2,5 : 1). Wirkt ein
+  geschätztes Panorama gestreckt oder gestaucht, zeigt `P` es flach.
+
 **Bestes Foto wählen** (Motion Photos, Taste `B`): Filmstreifen mit allen Einzelbildern des
 Motion-Videos, das Originalstandbild ist gelb markiert. Antippen/Ziehen wählt ein Bild, `,`/`.` oder
 `←`/`→` gehen Bild für Bild. **Exportieren** (Taste `E`) speichert das gewählte Bild
@@ -403,6 +416,15 @@ und nur Segmente einer Kugel (`CroppedArea*` innerhalb von `FullPano*`).
 `InitialViewHeadingDegrees` ist eine Panorama-Koordinate, keine Kompassrichtung.
 EXIF-Breite/-Höhe können 0 sein → Größe wird aus dem JPEG-Kopf gelesen.
 Extended XMP kann ein zweites Bild als Base64 ohne Padding enthalten (wird ignoriert).
+
+**Panoramen aus anderen Quellen:** Hugin schreibt GPano nur bei equirektangularer Ausgabe; bei
+anderen Projektionen steht im EXIF-`UserComment` z. B. `Projection: Cylindrical (1)` und
+`FOV: 230 x 40`. Der Bildwinkel gilt vor dem Zuschneiden – passt das Seitenverhältnis nicht,
+wird die knappere Richtung verwendet. Samsung-Panoramen enthalten gar keine Winkel, nur einen
+Eintrag `Panorama_Shot_Info` im Samsung-Anhang (`SEFT`) am Dateiende. Schätzungen nehmen eine
+zylindrische Projektion mit Horizont in der Mitte an; die Bildhöhe entspricht etwa 90 % des
+Bildwinkels einer Einzelaufnahme (Handy: lange Seite, hochkant; Kamera: kurze Seite),
+berechnet aus `FocalLengthIn35mmFilm`.
 
 ## API
 

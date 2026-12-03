@@ -11,7 +11,8 @@ const DEFAULTS = {
   guessPlaces: true,       // Ort aus Ordnernamen schätzen, wenn kein GPS
   folderView: "folders",   // folders | all (alle Fotos der Unterordner)
   timeSource: "taken",     // taken = Aufnahmezeit (Metadaten), mtime = Dateidatum
-  syncFilter: false,       // Galerie, Karte und Zeitleiste synchron nach Kartenausschnitt und Zeitraum filtern
+  syncFilter: false,
+  panoGuess: "hint",       // off | hint (erkennbare Panoramen) | all (alle breiten Bilder): geschätzte 3D-Ansicht       // Galerie, Karte und Zeitleiste synchron nach Kartenausschnitt und Zeitraum filtern
 };
 
 export const store = {
