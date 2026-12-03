@@ -269,7 +269,6 @@ body.viewer-open { overflow: hidden; }
 .viewer.info-open .v-next { right: 372px; }
 .v-nav svg { width: 32px; height: 32px; }
 .viewer.chrome-hidden .v-top, .viewer.chrome-hidden .v-nav { opacity: 0; pointer-events: none; }
-.viewer.chrome-hidden { cursor: none; }
 .v-status {
   position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 3;
   background: rgba(32,33,36,.9); padding: 8px 14px; border-radius: 8px; font-size: 13px;

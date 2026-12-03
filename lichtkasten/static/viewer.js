@@ -132,7 +132,6 @@ class ZoomPan {
       const thr = fast ? 30 : 80;
       if (Math.abs(sx) > Math.abs(sy) && Math.abs(sx) > thr) return this.viewer.step(sx < 0 ? 1 : -1);
       if (sy > 120 && Math.abs(sy) > Math.abs(sx)) return this.viewer.close();
-      if (Math.abs(sx) < 6 && Math.abs(sy) < 6) this.viewer.tap(e);
       this.apply(true);
     }
   }
@@ -178,7 +177,7 @@ class Viewer {
 
     this.onKey = this.onKey.bind(this);
     window.addEventListener("popstate", () => { if (this.isOpen) this.close(true); });
-    this.root.addEventListener("mousemove", () => this.showChrome());
+    this._bindTap();
   }
 
   get isOpen() { return !this.root.hidden; }
@@ -192,6 +191,7 @@ class Viewer {
       history.pushState({ lkViewer: true }, "");
       this.pushed = true;
       if (store.get("infoOpen", false) && innerWidth > 900) this.root.classList.add("info-open");
+      this.setChrome(true);
     }
     this.show(index);
   }
@@ -255,7 +255,6 @@ class Viewer {
     this.btn3d.classList.toggle("active", !!this.pano);
     this.renderInfo();
     this.preload();
-    this.showChrome();
   }
 
   showImage(it) {
@@ -363,16 +362,36 @@ class Viewer {
     }
   }
 
-  tap(e) {
-    // Tippen: Bedienelemente ein-/ausblenden (Touch) bzw. Motion erneut abspielen
-    if (e.pointerType === "touch") this.root.classList.toggle("chrome-hidden");
+  // Einmal tippen/klicken auf das Bild blendet die Bedienelemente aus, nochmal
+  // tippen/klicken wieder ein. Gilt für Fotos, Motion Photos und Panoramen.
+  // Wischen, Ziehen, Zwei-Finger-Zoom und Doppelklick (Zoom) lösen nichts aus.
+  _bindTap() {
+    let start = null, multi = false;
+    const st = this.stage;
+    st.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button, video[controls]")) { start = null; return; }
+      if (start) multi = true;          // zweiter Finger: kein Tippen
+      else { start = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; multi = false; }
+      if (this._tapT) { clearTimeout(this._tapT); this._tapT = null; this._dbl = true; }  // Doppelklick
+    });
+    const end = (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      const s = start; start = null;
+      if (e.type === "pointercancel" || multi) return;
+      if (this._dbl) { this._dbl = false; return; }
+      if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8 || performance.now() - s.t > 500) return;
+      // kurz warten, ob ein Doppelklick (Zoom) folgt
+      this._tapT = setTimeout(() => { this._tapT = null; this.toggleChrome(); }, 280);
+    };
+    st.addEventListener("pointerup", end);
+    st.addEventListener("pointercancel", end);
   }
 
-  showChrome() {
-    this.root.classList.remove("chrome-hidden");
-    clearTimeout(this._chromeT);
-    if (matchMedia("(hover: hover)").matches)
-      this._chromeT = setTimeout(() => this.root.classList.add("chrome-hidden"), 3000);
+  toggleChrome() { this.setChrome(this.root.classList.contains("chrome-hidden")); }
+
+  setChrome(visible) {
+    clearTimeout(this._tapT); this._tapT = null; this._dbl = false;
+    this.root.classList.toggle("chrome-hidden", !visible);
   }
 
   toggleInfo() {

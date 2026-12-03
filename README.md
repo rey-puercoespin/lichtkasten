@@ -216,7 +216,25 @@ markercluster there as well or in a subfolder `leaflet.markercluster/`).
 cd lichtkasten
 python -m lichtkasten ~/Pictures                    # this computer only
 python -m lichtkasten ~/Pictures --bind 0.0.0.0     # also on the LAN (tablet, phone)
+python -m lichtkasten ~/Pictures --bind 192.168.2.0/24             # only devices from this network
+python -m lichtkasten ~/Pictures --bind 192.168.2.17,192.168.2.23  # only these two devices
+python -m lichtkasten ~/Pictures --bind 10.8.0.1    # only via this network interface (e.g. VPN)
 ```
+
+**Who may connect (`--bind` / `bind`)** – one entry or several, separated by commas:
+
+| Entry | Meaning |
+| --- | --- |
+| `127.0.0.1` | this computer only (default) |
+| `0.0.0.0` | every device that can reach this computer (all network interfaces) |
+| an address of **this** computer, e.g. `192.168.2.5` or the VPN address `10.8.0.1` | only via this network interface – useful with several network cards or a VPN |
+| a network, e.g. `192.168.2.0/24` | only devices from this network |
+| another device, e.g. `192.168.2.17` | only this device |
+
+Networks and single devices can be combined (`192.168.2.0/24,10.8.0.7`); this computer itself
+is always allowed. Other devices get “403 Forbidden”. A network needs the prefix length:
+`192.168.2.0` alone is rejected with a hint to write `192.168.2.0/24`. IPv6 works the same way
+(`fd00::/8`). The allowed devices are shown at startup.
 
 Then open `http://127.0.0.1:8080/` in the browser. More options: `python -m lichtkasten --help`.
 
@@ -229,6 +247,8 @@ hovers over them.
 
 Full-screen view: `←`/`→` browse, `Esc` close, `I` information, `F` full screen,
 mouse wheel/double-click/two fingers = zoom, swipe = browse, swipe down = close.
+A single tap/click on the picture hides all buttons (only the picture remains), another one
+brings them back.
 Motion Photos play once when opened (`Space` = again). Panoramas open in 3D:
 drag to look around, `P` switches between 3D and flat, `Space` = automatic panning.
 
@@ -338,8 +358,8 @@ deleted at any time.
 
 **Configuration file:** `~/.config/lichtkasten/config.toml` (Windows:
 `%LOCALAPPDATA%\Lichtkasten\Konfiguration\config.toml`) – created automatically on the first
-start. It contains among other things `bind` (IP address: `"127.0.0.1"` = this computer only,
-`"0.0.0.0"` = all network interfaces, or a specific IP such as `"192.168.1.10"`) and `port`, as
+start. It contains among other things `bind` (who may connect, see Start – one entry or a list such as
+`["192.168.2.0/24", "10.8.0.7"]`) and `port`, as
 well as the photo folder, cache location and sizes, transcoding, export, place search and data
 folder. Command-line options take precedence. Terminal output is in English.
 

@@ -219,7 +219,25 @@ markercluster ebenfalls dort oder in einem Unterordner `leaflet.markercluster/`)
 cd lichtkasten
 python -m lichtkasten ~/Bilder                    # nur dieser Rechner
 python -m lichtkasten ~/Bilder --bind 0.0.0.0     # auch im LAN (Tablet, Handy)
+python -m lichtkasten ~/Bilder --bind 192.168.2.0/24             # nur Geräte aus diesem Netz
+python -m lichtkasten ~/Bilder --bind 192.168.2.17,192.168.2.23  # nur diese zwei Geräte
+python -m lichtkasten ~/Bilder --bind 10.8.0.1    # nur über diese Netzwerkschnittstelle (z. B. VPN)
 ```
+
+**Wer zugreifen darf (`--bind` / `bind`)** – ein Eintrag oder mehrere, durch Komma getrennt:
+
+| Eintrag | Bedeutung |
+| --- | --- |
+| `127.0.0.1` | nur dieser Rechner (Voreinstellung) |
+| `0.0.0.0` | jedes Gerät, das diesen Rechner erreicht (alle Netzwerkschnittstellen) |
+| eine Adresse **dieses** Rechners, z. B. `192.168.2.5` oder die VPN-Adresse `10.8.0.1` | nur über diese Netzwerkschnittstelle – nützlich bei mehreren Netzwerkkarten oder VPN |
+| ein Netz, z. B. `192.168.2.0/24` | nur Geräte aus diesem Netz |
+| ein anderes Gerät, z. B. `192.168.2.17` | nur dieses Gerät |
+
+Netze und einzelne Geräte lassen sich kombinieren (`192.168.2.0/24,10.8.0.7`); dieser Rechner
+selbst darf immer. Andere Geräte erhalten „403 Forbidden“. Ein Netz braucht die Präfixlänge:
+`192.168.2.0` allein wird mit dem Hinweis auf `192.168.2.0/24` abgelehnt. IPv6 funktioniert
+genauso (`fd00::/8`). Die erlaubten Geräte werden beim Start angezeigt.
 
 Dann im Browser `http://127.0.0.1:8080/` öffnen. Weitere Optionen: `python -m lichtkasten --help`.
 
@@ -233,6 +251,8 @@ beim Überfahren mit der Maus ab.
 
 Vollbildansicht: `←`/`→` blättern, `Esc` schließen, `I` Informationen, `F` Vollbild,
 Mausrad/Doppelklick/zwei Finger = Zoom, Wischen = blättern, nach unten wischen = schließen.
+Einmal auf das Bild tippen/klicken blendet alle Schaltflächen aus (nur noch das Bild ist zu
+sehen), nochmal tippen/klicken blendet sie wieder ein.
 Motion Photos spielen beim Öffnen einmal ab (`Leertaste` = erneut). Panoramen öffnen in 3D:
 ziehen zum Umschauen, `P` wechselt zwischen 3D und flach, `Leertaste` = automatischer Schwenk.
 
@@ -346,8 +366,8 @@ Kachel weiter verwendet). Der Ordner darf jederzeit gelöscht werden.
 
 **Konfigurationsdatei:** `~/.config/lichtkasten/config.toml` (Windows:
 `%LOCALAPPDATA%\Lichtkasten\Konfiguration\config.toml`) – wird beim ersten Start automatisch
-angelegt. Darin u. a. `bind` (IP-Adresse: `"127.0.0.1"` = nur dieser Rechner, `"0.0.0.0"` = alle
-Netzwerkschnittstellen, oder eine bestimmte IP wie `"192.168.1.10"`) und `port`, außerdem
+angelegt. Darin u. a. `bind` (wer zugreifen darf, siehe Start – ein Eintrag oder eine Liste wie
+`["192.168.2.0/24", "10.8.0.7"]`) und `port`, außerdem
 Fotoordner, Cache-Ort und -Größen, Umkodierung, Export, Ortssuche, Datenordner.
 Kommandozeilen-Optionen haben Vorrang.
 

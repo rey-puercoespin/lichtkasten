@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 
 from tests import fixtures
-from lichtkasten import media, xmp
+from lichtkasten import media, netaccess, xmp
 from lichtkasten.cache import Cache
 from lichtkasten.library import Library, PathError
 from lichtkasten.server import make_server
@@ -237,6 +237,74 @@ class TestOrtsschaetzungUndDrehen(unittest.TestCase):
             self.assertEqual(Rotations(os.path.join(tmp, ".daten"), lib.root).get("Reise/A/A.jpg"), 90)
         finally:
             shutil.rmtree(tmp)
+
+
+class TestZugriff(unittest.TestCase):
+    """bind: Schnittstelle, Netze und einzelne Geräte."""
+    LOCAL = {"127.0.0.1", "192.168.2.5", "10.8.0.1"}
+
+    def parse(self, v):
+        return netaccess.parse(v, is_local=lambda a: str(a) in self.LOCAL or a.is_loopback)
+
+    def test_voreinstellung_und_schnittstelle(self):
+        a = self.parse("127.0.0.1")
+        self.assertEqual((a.host, a.allow), ("127.0.0.1", None))
+        a = self.parse("0.0.0.0")
+        self.assertTrue(a.wildcard)
+        self.assertTrue(a.permits("192.168.7.9"))
+        a = self.parse("10.8.0.1")   # nur die VPN-Schnittstelle
+        self.assertEqual((a.host, a.allow), ("10.8.0.1", None))
+
+    def test_netz_und_einzelne_geraete(self):
+        a = self.parse("192.168.2.0/24")
+        self.assertEqual(a.host, "0.0.0.0")
+        self.assertTrue(a.permits("192.168.2.44"))
+        self.assertTrue(a.permits("127.0.0.1"))          # dieser Computer immer
+        self.assertFalse(a.permits("192.168.3.44"))
+        self.assertFalse(a.permits("10.8.0.7"))
+        a = self.parse("192.168.2.17, 10.8.0.0/24")
+        self.assertTrue(a.permits("192.168.2.17"))
+        self.assertFalse(a.permits("192.168.2.18"))
+        self.assertTrue(a.permits("::ffff:10.8.0.9"))    # IPv4 über IPv6-Socket
+        a = self.parse(["127.0.0.1", "192.168.2.0/24"])  # Liste aus der config.toml
+        self.assertEqual(a.host, "0.0.0.0")
+        self.assertTrue(a.permits("192.168.2.3"))
+        a = self.parse("10.8.0.1,10.8.0.7")               # VPN-Schnittstelle + ein Gerät
+        self.assertEqual(a.host, "10.8.0.1")
+        self.assertFalse(a.permits("10.8.0.8"))
+
+    def test_mehrere_schnittstellen(self):
+        a = self.parse("192.168.2.5 10.8.0.1")
+        self.assertTrue(a.wildcard)
+        self.assertTrue(a.permits("192.168.2.9", "192.168.2.5"))
+        self.assertFalse(a.permits("172.16.0.9", "172.16.0.1"))
+
+    def test_fehler_statt_absturz(self):
+        for bad in ("192.168.2.0", "192.168.2.0/33", "hallo", "224.0.0.1"):
+            with self.assertRaises(ValueError, msg=bad):
+                self.parse(bad)
+
+    def test_server_mit_netz(self):
+        lib = Library(tempfile.mkdtemp(), Cache(tempfile.mkdtemp()), Tools())
+        srv = make_server(lib, netaccess.parse("192.0.2.0/24"), 0, geocoding=False,
+                          index_dir=tempfile.mkdtemp(), data_dir=tempfile.mkdtemp())
+        try:
+            # 127.0.0.1 ist immer erlaubt, fremde Adressen nicht
+            self.assertTrue(srv.access.permits("127.0.0.1"))
+            self.assertFalse(srv.verify_request(_FakeSock(), ("198.51.100.4", 5555)))
+            self.assertTrue(srv.verify_request(_FakeSock(), ("192.0.2.4", 5555)))
+        finally:
+            srv.server_close()
+
+
+class _FakeSock:
+    sent = b""
+
+    def getsockname(self):
+        return ("192.0.2.1", 8080)
+
+    def sendall(self, b):
+        self.sent += b
 
 
 class TestServer(unittest.TestCase):

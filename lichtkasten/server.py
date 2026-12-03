@@ -23,6 +23,7 @@ import math
 import mimetypes
 import os
 import re
+import socket
 import subprocess
 import time
 import urllib.parse
@@ -31,6 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__
 from . import export as export_mod
+from . import netaccess
 from .dirindex import DirIndex
 from .geocode import GeocodeError, Geocoder
 from .guess import Guesser
@@ -405,9 +407,38 @@ def _finite(v):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    access: netaccess.Access | None = None
+
+    def server_bind(self):
+        if self.address_family == socket.AF_INET6:
+            try:  # "::" nimmt auch IPv4-Verbindungen an
+                self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            except (OSError, AttributeError):
+                pass
+        super().server_bind()
+
+    def verify_request(self, request, client_address) -> bool:
+        acc = self.access
+        if acc is None or (acc.allow is None and acc.local_only is None):
+            return True
+        try:
+            local = request.getsockname()[0]
+        except OSError:
+            local = None
+        if acc.permits(client_address[0], local):
+            return True
+        log.info("access denied: %s (not allowed by bind)", client_address[0])
+        try:
+            msg = b"403 Forbidden - this device is not allowed (see bind in the Lichtkasten configuration)\n"
+            request.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\n"
+                            b"Connection: close\r\nContent-Length: " + str(len(msg)).encode()
+                            + b"\r\n\r\n" + msg)
+        except OSError:
+            pass
+        return False
 
 
-def make_server(library: Library, host: str, port: int,
+def make_server(library: Library, host, port: int,
                 tile_upstream: str | None = None, tile_cache=None,
                 tile_max_age_days: float = 60, export_dir: str = "",
                 index_dir: str | None = None, geocoding: bool = True,
@@ -424,4 +455,14 @@ def make_server(library: Library, host: str, port: int,
                                                 "photoindex": photoindex, "geocoder": geocoder,
                                                 "guesser": Guesser(geocoder),
                                                 "vendor": Vendor(vendor_dirs)})
-    return Server((host, port), handler)
+    access = host if isinstance(host, netaccess.Access) else netaccess.parse(host)
+    cls = type("BoundServer", (Server,), {"address_family": access.family, "access": access})
+    try:
+        return cls((access.host, port), handler)
+    except OSError:
+        if access.host != "::":
+            raise
+        # Rechner ohne IPv6: auf allen IPv4-Schnittstellen lauschen
+        access.host = "0.0.0.0"
+        cls.address_family = access.family
+        return cls((access.host, port), handler)

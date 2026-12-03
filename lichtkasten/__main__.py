@@ -12,7 +12,7 @@ import sys
 import threading
 import webbrowser
 
-from . import __version__, config
+from . import __version__, config, netaccess
 from .cache import Cache
 from .library import Library, PathError
 from .server import make_server
@@ -37,7 +37,10 @@ def main(argv=None) -> int:
     ap.add_argument("root", nargs="?", default=None, help="photo folder (root)")
     ap.add_argument("--root", dest="root_opt", help="photo folder (alternative to the positional argument)")
     ap.add_argument("--port", type=int)
-    ap.add_argument("--bind", help="address; 0.0.0.0 = reachable in the LAN (default: this computer only)")
+    ap.add_argument("--bind", help="who may connect, comma-separated: 127.0.0.1 = this computer only "
+                    "(default), 0.0.0.0 = whole LAN, an address of this computer = only that network "
+                    "interface (e.g. VPN), a network such as 192.168.2.0/24 or single devices such as "
+                    "192.168.2.17 = only those (plus this computer)")
     ap.add_argument("--cache-dir", help="cache directory (default: ~/.cache/lichtkasten)")
     ap.add_argument("--cache-max-mb", type=int, help="limit for previews/videos")
     ap.add_argument("--tile-cache-max-mb", type=int, help="limit for map tiles")
@@ -79,6 +82,12 @@ def main(argv=None) -> int:
         cfg["geocoding"] = False
     export_dir = os.path.abspath(os.path.expanduser(cfg["export_dir"])) if cfg["allow_export"] else ""
 
+    try:
+        access = netaccess.parse(cfg["bind"])
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+
     if a.write_config:
         path = a.config or config.default_path()
         if os.path.exists(path):
@@ -119,12 +128,19 @@ def main(argv=None) -> int:
         logging.warning("ffmpeg without H.264 encoder (Gentoo: media-video/ffmpeg with USE=x264) "
                         "– HEVC videos cannot be transcoded.")
 
-    srv = make_server(lib, cfg["bind"], cfg["port"], a.tile_upstream, tile_cache,
+    try:
+        srv = make_server(lib, access, cfg["port"], a.tile_upstream, tile_cache,
                       cfg["tile_max_age_days"], export_dir, cfg["cache_dir"], cfg["geocoding"],
-                      os.path.abspath(os.path.expanduser(cfg["data_dir"])), cfg["vendor_dirs"])
-    port, bind = cfg["port"], cfg["bind"]
-    url = f"http://127.0.0.1:{port}/" if bind in ("0.0.0.0", "127.0.0.1", "") \
-        else f"http://{bind}:{port}/"
+                          os.path.abspath(os.path.expanduser(cfg["data_dir"])), cfg["vendor_dirs"])
+    except OSError as e:
+        print(f"Error: cannot listen on {access.host} port {cfg['port']}: {e}", file=sys.stderr)
+        return 2
+    port = cfg["port"]
+    if access.wildcard:
+        urls = [str(a) for a in access.listen] or ["127.0.0.1"]
+    else:
+        urls = [access.host]
+    url = f"http://{netaccess.url_host(urls[0])}:{port}/"
     print(f"Lichtkasten {__version__}")
     print(f"  Photos:     {lib.root}")
     print(f"  Cache:      {cfg['cache_dir']}")
@@ -136,9 +152,16 @@ def main(argv=None) -> int:
     else:
         print("  Leaflet:    not found – map not available (see README, section “Map (Leaflet)”)")
     print(f"  Address:    {url}")
-    if bind == "0.0.0.0":
+    for ip in urls[1:]:
+        print(f"              http://{netaccess.url_host(ip)}:{port}/")
+    if access.wildcard and not access.listen:
         for ip in _lan_addresses():
-            print(f"  in LAN:     http://{ip}:{port}/")
+            if ip != "127.0.0.1":
+                print(f"  in LAN:     http://{ip}:{port}/")
+    if access.allow is not None:
+        print(f"  Allowed:    this computer, {access.describe_allowed()}")
+    elif access.wildcard and not access.listen:
+        print("  Allowed:    every device that can reach this computer")
     print("Quit with Ctrl+C")
     if a.open:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()

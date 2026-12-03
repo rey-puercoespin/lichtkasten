@@ -43,7 +43,12 @@ TEMPLATE = """# Lichtkasten – configuration
 # Photo folder (root)
 root = {root!r}
 
-# Network: "127.0.0.1" = this computer only, "0.0.0.0" = also reachable in the LAN
+# Network – who may connect. One entry or a list, e.g. ["192.168.2.0/24", "10.8.0.7"]
+#   "127.0.0.1"        this computer only
+#   "0.0.0.0"          every device in the LAN (all network interfaces)
+#   "192.168.2.5"      an address of THIS computer: only that network interface (e.g. LAN or VPN)
+#   "192.168.2.0/24"   a network: only devices from it (plus this computer)
+#   "192.168.2.17"     another device: only this one (plus this computer)
 bind = {bind!r}
 port = {port}
 

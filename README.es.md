@@ -218,7 +218,26 @@ una subcarpeta `leaflet.markercluster/`).
 cd lichtkasten
 python -m lichtkasten ~/Imágenes                    # solo este ordenador
 python -m lichtkasten ~/Imágenes --bind 0.0.0.0     # también en la red local (tableta, móvil)
+python -m lichtkasten ~/Imágenes --bind 192.168.2.0/24             # solo dispositivos de esta red
+python -m lichtkasten ~/Imágenes --bind 192.168.2.17,192.168.2.23  # solo estos dos dispositivos
+python -m lichtkasten ~/Imágenes --bind 10.8.0.1    # solo a través de esta interfaz de red (p. ej. VPN)
 ```
+
+**Quién puede acceder (`--bind` / `bind`)**: una entrada o varias, separadas por comas:
+
+| Entrada | Significado |
+| --- | --- |
+| `127.0.0.1` | solo este ordenador (predeterminado) |
+| `0.0.0.0` | cualquier dispositivo que llegue a este ordenador (todas las interfaces de red) |
+| una dirección de **este** ordenador, p. ej. `192.168.2.5` o la dirección VPN `10.8.0.1` | solo a través de esa interfaz de red; útil con varias tarjetas de red o una VPN |
+| una red, p. ej. `192.168.2.0/24` | solo dispositivos de esa red |
+| otro dispositivo, p. ej. `192.168.2.17` | solo ese dispositivo |
+
+Las redes y los dispositivos sueltos se pueden combinar (`192.168.2.0/24,10.8.0.7`); este
+ordenador siempre tiene acceso. Los demás dispositivos reciben «403 Forbidden». Una red
+necesita la longitud del prefijo: `192.168.2.0` sola se rechaza con la indicación de escribir
+`192.168.2.0/24`. IPv6 funciona igual (`fd00::/8`). Los dispositivos permitidos se muestran al
+iniciar.
 
 Después abra `http://127.0.0.1:8080/` en el navegador. Más opciones: `python -m lichtkasten --help`.
 
@@ -232,7 +251,8 @@ superior. Los Motion Photos se reproducen al pasar el ratón por encima.
 
 Vista a pantalla completa: `←`/`→` pasar fotos, `Esc` cerrar, `I` información, `F` pantalla
 completa, rueda del ratón/doble clic/dos dedos = zoom, deslizar = pasar fotos, deslizar hacia
-abajo = cerrar. Los Motion Photos se reproducen una vez al abrirlos (`Espacio` = otra vez). Los
+abajo = cerrar. Un toque/clic en la imagen oculta todos los botones (solo queda la imagen);
+otro toque/clic los vuelve a mostrar. Los Motion Photos se reproducen una vez al abrirlos (`Espacio` = otra vez). Los
 panoramas se abren en 3D: arrastrar para mirar alrededor, `P` alterna entre 3D y plano,
 `Espacio` = giro automático.
 
@@ -349,8 +369,8 @@ puede borrar en cualquier momento.
 
 **Archivo de configuración:** `~/.config/lichtkasten/config.toml` (Windows:
 `%LOCALAPPDATA%\Lichtkasten\Konfiguration\config.toml`); se crea automáticamente en el primer
-inicio. Contiene, entre otros, `bind` (dirección IP: `"127.0.0.1"` = solo este ordenador,
-`"0.0.0.0"` = todas las interfaces de red, o una IP concreta como `"192.168.1.10"`) y `port`,
+inicio. Contiene, entre otros, `bind` (quién puede acceder, véase Inicio; una entrada o una lista como
+`["192.168.2.0/24", "10.8.0.7"]`) y `port`,
 además de la carpeta de fotos, ubicación y tamaños de la caché, conversión de vídeo,
 exportación, búsqueda de lugares y carpeta de datos. Las opciones de la línea de órdenes tienen
 prioridad.
