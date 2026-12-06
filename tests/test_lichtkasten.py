@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 
 from tests import fixtures
-from lichtkasten import media, netaccess, xmp
+from lichtkasten import exif as exif_mod, media, netaccess, xmp
 from lichtkasten.cache import Cache
 from lichtkasten.library import Library, PathError
 from lichtkasten.server import make_server
@@ -186,6 +186,44 @@ class TestPanoramaOhneGPano(unittest.TestCase):
         # mit Panorama-Namen reicht ein geringeres Seitenverhältnis
         i = self.analyze("Panorama Hafen.jpg", size=(2000, 1000))
         self.assertTrue(i["pano_guess"]["hint"])
+
+    def test_pixel_panorama_ohne_gpano(self):
+        p = os.path.join(self.tmp, "PXL_20200101_120000000.PANO.jpg")
+        fixtures.make_pixel_pano(p, size=(4200, 1400), focal35=23)
+        i = media.analyze(p)
+        self.assertEqual(i["kind"], "pano")
+        self.assertEqual(i["pano"]["source"], "pixel")
+        self.assertTrue(i["pano"]["estimated"])
+        # vermessen an echten Aufnahmen: 3:1 bei 23 mm ≈ 220°
+        self.assertAlmostEqual(i["pano"]["hfov"], 217, delta=5)
+        # auch ohne PANO im Namen (Kennung im Extended XMP)
+        q = os.path.join(self.tmp, "umbenannt.jpg")
+        fixtures.make_pixel_pano(q, size=(2800, 1400))
+        self.assertEqual(media.analyze(q)["kind"], "pano")
+
+    def test_serienaufnahme(self):
+        g1, g2 = bytes(range(16)), bytes(range(16, 32))
+        for n, g in (("a.MC.jpg", g1), ("b.MC.jpg", g1), ("c.MC.jpg", g2)):
+            fixtures.make_series_shot(os.path.join(self.tmp, n), g)
+        info = {n: media.analyze(os.path.join(self.tmp, n)) for n in ("a.MC.jpg", "b.MC.jpg", "c.MC.jpg")}
+        self.assertEqual(info["a.MC.jpg"]["series"]["id"], g1.hex())
+        self.assertEqual(info["a.MC.jpg"]["series"]["id"], info["b.MC.jpg"]["series"]["id"])
+        self.assertNotEqual(info["a.MC.jpg"]["series"]["id"], info["c.MC.jpg"]["series"]["id"])
+        self.assertEqual(info["a.MC.jpg"]["series"]["start"], "2020-01-01T12:00:00+00:00")
+        self.assertEqual(info["a.MC.jpg"]["kind"], "photo")
+        # GPS aus einem Video übernommen: nur die Koordinaten sind echt
+        from PIL import Image as _I
+        from fractions import Fraction as F
+        ex = _I.Exif()
+        ex[0x8825] = {1: "N", 2: (F(53), F(33), F(0)), 3: "E", 4: (F(9), F(59), F(24)), 5: b"\x01",
+                      6: F(0), 17: F(0), 27: b"ASCII\x00\x00\x00MediaMetadataRetriever", 29: "1970:01:01"}
+        g = exif_mod.parse(ex.tobytes())["gps"]
+        self.assertNotIn("alt", g)
+        self.assertNotIn("direction", g)
+        self.assertAlmostEqual(g["lat"], 53.55, places=3)
+        # kaputte Metadaten: kein Absturz
+        self.assertIsNone(media.series_info("!!!"))
+        self.assertIsNone(media.series_info("SgQIABAB"))
 
     def test_rundum(self):
         i = self.analyze("PANO_rund.jpg", size=(8000, 1000), focal35=26)

@@ -512,6 +512,7 @@ function badgeFor(it) {
   if (it.kind === "wide") return el("span", { class: "badge", title: t("Wide image") }, svg(ICONS.pano));
   if (it.kind === "motion") return el("span", { class: "badge", title: t("Motion Photo") }, svg(ICONS.motion));
   if (it.kind === "video") return el("span", { class: "badge", title: t("Video") }, svg(ICONS.play));
+  if (it.series) return el("span", { class: "badge", title: t("Series shot (MC)") }, svg(ICONS.series));
   return null;
 }
 

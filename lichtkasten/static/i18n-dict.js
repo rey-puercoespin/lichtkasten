@@ -263,4 +263,8 @@ export const DICT = {
   "off": { de: "aus", es: "desactivado" },
   "recognizable panoramas": { de: "erkennbare Panoramen", es: "panoramas reconocibles" },
   "all wide images": { de: "alle Breitbilder", es: "todas las imágenes panorámicas" },
+  "Series shot (MC)": { de: "Serienaufnahme (MC)", es: "Toma en serie (MC)" },
+  "Series": { de: "Serie", es: "Serie" },
+  "{n} photo here": { de: "{n} Foto hier", es: "{n} foto aquí" },
+  "{n} photos here": { de: "{n} Fotos hier", es: "{n} fotos aquí" },
 };

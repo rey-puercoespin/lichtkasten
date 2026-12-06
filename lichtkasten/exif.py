@@ -133,12 +133,16 @@ def parse(raw: bytes | None) -> dict:
         if lat is not None and lon is not None and abs(lat) <= 90 \
                 and not (lat == 0 and lon == 0):
             g = {"lat": round(lat, 7), "lon": round(lon, 7)}
-            alt = _num(gps.get(6))
+            # Aus einem Video gewonnene Standbilder (Android "MediaMetadataRetriever",
+            # z. B. Pixel-Serienaufnahmen .MC.): Höhe, Richtung und Zeit sind Platzhalter
+            method = _comment(gps.get(27)) or ""
+            placeholder = "MediaMetadataRetriever" in method or str(gps.get(29) or "").startswith("1970")
+            alt = None if placeholder else _num(gps.get(6))
             if alt is not None:
                 if gps.get(5) in (1, b"\x01"):
                     alt = -alt
                 g["alt"] = round(alt, 1)
-            direction = _num(gps.get(17))
+            direction = None if placeholder else _num(gps.get(17))
             if direction is not None:
                 g["direction"] = round(direction % 360, 1)
             out["gps"] = g

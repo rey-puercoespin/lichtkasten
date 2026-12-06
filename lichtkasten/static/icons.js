@@ -16,6 +16,7 @@ export const ICON = {
   chevron: S('<path d="M9 6l6 6-6 6"/>'),
   motion: '<circle cx="12" cy="12" r="3.2" fill="currentColor"/>' + S('<circle cx="12" cy="12" r="8" stroke-dasharray="3.2 2.6"/>'),
   sphere: S('<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="3.6" ry="9"/>'),
+  series: S('<rect x="7" y="3" width="14" height="11" rx="1.5"/><path d="M4 7v10.5A1.5 1.5 0 0 0 5.5 19H17"/>'),
   pano: S('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M5 15.5l4-4 3 3 3-3.5 4 4.5"/>'),
   play: '<polygon points="8,5 19,12 8,19" fill="currentColor"/>',
   close: S('<path d="M6 6l12 12M18 6L6 18"/>'),

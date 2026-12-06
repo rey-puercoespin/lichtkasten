@@ -12,9 +12,10 @@ einfache Bilder zeigen:
 * Karte der Fotos und Ordner (OpenStreetMap-Stile, OpenTopoMap, Wander- und Radwege)
 * GPX-Tracks, Zeitleiste, Suche nach Ort oder Dateiname – Galerie, Karte und Zeitleiste filtern sich gegenseitig
 * Motion Photos (auch mit Ultra HDR; HEVC-Video wird automatisch nach H.264 umkodiert)
-* „Bestes Foto wählen“ aus dem Motion-Video und Export in einen frei wählbaren Ordner
+* „Bestes Foto wählen“ aus dem Motion-Video (Top-Foto) und Export in einen frei wählbaren Ordner
 * Panoramen und Photo Spheres in 3D – auch wenn sie nur ein Segment der Kugel abdecken; auch
-  mit Hugin zusammengesetzte und (geschätzt) Panoramen anderer Handys wie Samsung
+  Panoramen neuerer Pixel-Handys, aus Hugin und (geschätzt) von anderen Handys wie Samsung
+* Serienaufnahmen neuerer Pixel-Handys („Magische Aufnahme“, `.MC.jpg`) werden gruppiert
 * Datensparmodus für den Zugriff über Mobilfunk/VPN
 * Oberfläche auf Englisch, Deutsch und Spanisch
 
@@ -259,16 +260,24 @@ ziehen zum Umschauen, `P` wechselt zwischen 3D und flach, `Leertaste` = automati
 
 Welche Panoramen in 3D öffnen:
 
-* **mit genauer Geometrie:** Panoramen und Photo Spheres von Google Pixel (und alles andere mit
-  GPano-Metadaten) sowie mit **Hugin** zusammengesetzte Panoramen (equirektangulare,
-  zylindrische oder Mercator-Projektion – aus dem Kommentar, den Hugin in die Datei schreibt).
-* **geschätzt:** Panoramen ohne solche Angaben, z. B. von **Samsung**-Handys, neueren
-  **Pixel**-Handys (seit dem Pixel 8 schreibt die Kamera-App kein GPano mehr) oder anderen
+* **mit genauer Geometrie:** Panoramen und Photo Spheres älterer Pixel-Handys, z. B. Pixel 6 (und
+  alles andere mit GPano-Metadaten) sowie mit **Hugin** zusammengesetzte Panoramen
+  (equirektangulare, zylindrische oder Mercator-Projektion – aus dem Kommentar, den Hugin in die
+  Datei schreibt).
+* **neuere Pixel-Handys (ab Pixel 8):** Die Kamera-App schreibt kein GPano mehr, nur noch eine
+  Panorama-Kennung. Lichtkasten erkennt sie und berechnet die Geometrie aus Brennweite und
+  Seitenverhältnis; das wurde an echten Panoramen nachgemessen (Abweichung wenige Prozent). Das
+  Symbol zeigt „≈“.
+* **geschätzt:** Panoramen ganz ohne solche Angaben, z. B. von **Samsung**-Handys oder anderen
   Kamera-Apps. Lichtkasten schätzt den Bildwinkel aus Seitenverhältnis und Brennweite; das
   Symbol zeigt dann „≈“. Der Eintrag „3D für Panoramen ohne Metadaten“ in den Einstellungen
   steuert das: *aus*, *erkennbare Panoramen* (Voreinstellung: Dateiname mit PANO/Panorama oder
   die Samsung-Panorama-Kennung) oder *alle Breitbilder* (Seitenverhältnis ab 2,5 : 1). Wirkt ein
   geschätztes Panorama gestreckt oder gestaucht, zeigt `P` es flach.
+
+**Serienaufnahmen** („Magische Aufnahme“ neuerer Pixel-Handys, Dateien `….MC.jpg`): mehrere
+Standbilder aus einer kurzen Aufnahme. Lichtkasten fasst sie zusammen – das Info-Panel (`I`)
+zeigt die Serie mit Schaltflächen, um zwischen ihren Fotos zu springen.
 
 **Bestes Foto wählen** (Motion Photos, Taste `B`): Filmstreifen mit allen Einzelbildern des
 Motion-Videos, das Originalstandbild ist gelb markiert. Antippen/Ziehen wählt ein Bild, `,`/`.` oder
@@ -422,11 +431,21 @@ Extended XMP kann ein zweites Bild als Base64 ohne Padding enthalten (wird ignor
 anderen Projektionen steht im EXIF-`UserComment` z. B. `Projection: Cylindrical (1)` und
 `FOV: 230 x 40`. Der Bildwinkel gilt vor dem Zuschneiden – passt das Seitenverhältnis nicht,
 wird die knappere Richtung verwendet. Samsung-Panoramen enthalten gar keine Winkel, nur einen
-Eintrag `Panorama_Shot_Info` im Samsung-Anhang (`SEFT`) am Dateiende. Schätzungen nehmen eine
-zylindrische Projektion mit Horizont in der Mitte an; die Bildhöhe entspricht etwa 90 % des
-Bildwinkels einer Einzelaufnahme (Handy: lange Seite, hochkant; Kamera: kurze Seite),
-berechnet aus `FocalLengthIn35mmFilm`. Ohne bekannten Kamerahersteller (z. B. wenn die
-EXIF-Daten beim Teilen verloren gingen) wird ein Handy angenommen.
+Eintrag `Panorama_Shot_Info` im Samsung-Anhang (`SEFT`) am Dateiende.
+
+**Pixel ab Pixel 8:** Panoramen tragen statt GPano `GCamera:SpecialTypeID =
+…SpecialType-PANORAMA` im *Extended* XMP; die verschlüsselte `HdrPlusMakernote` enthält nichts
+Verwertbares. Vermessen an einem normalen Foto derselben Szene (Merkmalsabgleich, angepasstes
+Kameramodell): Die Panoramahöhe umfasst etwa 95 % des Bildwinkels einer hochkant gehaltenen
+Einzelaufnahme, und der Winkel wächst gleichmäßig mit der Breite (rund 39 Pixel pro Grad in
+voller Auflösung). Schätzungen für andere Panoramen nutzen dasselbe Modell mit Horizont in der
+Mitte (Handy: lange Seite, hochkant; Kamera: kurze Seite), berechnet aus
+`FocalLengthIn35mmFilm`; ohne bekannten Kamerahersteller (z. B. wenn die EXIF-Daten beim Teilen
+verloren gingen) wird ein Handy angenommen. **Serienaufnahmen** (`.MC.jpg`) sind Ultra-HDR-JPEGs,
+deren `GCamera:GFileMetadata` (Base64-Protobuf) eine Serien-ID (Feld 4) und das
+Aufnahmefenster (Feld 5.4.4/5.4.5, Unix-Zeit) enthält. Ihr GPS-Block nennt
+`GPSProcessingMethod = MediaMetadataRetriever` (Standbilder aus einem Video): Nur die
+Koordinaten sind echt; Höhe, Richtung und GPS-Zeit sind Platzhalter und werden ignoriert.
 
 ## API
 

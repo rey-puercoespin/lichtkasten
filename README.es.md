@@ -12,9 +12,10 @@ muestran solo como imágenes normales:
 * Mapa de las fotos y carpetas (estilos de OpenStreetMap, OpenTopoMap, senderos y rutas en bici)
 * Tracks GPX, línea de tiempo, búsqueda por lugar o nombre de archivo; la galería, el mapa y la línea de tiempo se filtran entre sí
 * Motion Photos (también con Ultra HDR; el vídeo HEVC se convierte automáticamente a H.264)
-* «Elegir la mejor foto» del vídeo motion y exportarla a la carpeta que se desee
+* «Elegir la mejor foto» del vídeo motion (Top Shot) y exportarla a la carpeta que se desee
 * Panoramas y Photo Spheres en 3D, aunque solo cubran un segmento de la esfera; también
-  panoramas unidos con Hugin y (estimados) panoramas de otros móviles como Samsung
+  panoramas de móviles Pixel recientes, de Hugin y (estimados) de otros móviles como Samsung
+* Las tomas en serie de los móviles Pixel recientes (`.MC.jpg`) se agrupan
 * Modo de ahorro de datos para el acceso con datos móviles/VPN
 * Interfaz en inglés, alemán y español
 
@@ -259,17 +260,24 @@ panoramas se abren en 3D: arrastrar para mirar alrededor, `P` alterna entre 3D y
 
 Qué panoramas se abren en 3D:
 
-* **con geometría exacta:** panoramas y Photo Spheres de Google Pixel (y todo lo que tenga
-  metadatos GPano), así como panoramas unidos con **Hugin** (proyección equirrectangular,
-  cilíndrica o Mercator, leída del comentario que Hugin escribe en el archivo).
-* **estimados:** panoramas sin esos datos, p. ej. de móviles **Samsung**, móviles **Pixel**
-  recientes (desde el Pixel 8 la aplicación de cámara ya no escribe GPano) u otras aplicaciones
-  de cámara. Lichtkasten estima el ángulo de visión a partir de la relación de aspecto y la
-  distancia focal; el distintivo muestra entonces «≈». La opción «3D para panoramas sin
-  metadatos» de los ajustes lo controla: *desactivado*, *panoramas reconocibles*
+* **con geometría exacta:** panoramas y Photo Spheres de móviles Pixel antiguos, p. ej. Pixel 6 (y todo
+  lo que tenga metadatos GPano), así como panoramas unidos con **Hugin** (proyección
+  equirrectangular, cilíndrica o Mercator, leída del comentario que Hugin escribe en el archivo).
+* **móviles Pixel recientes (desde el Pixel 8):** la aplicación de cámara ya no escribe GPano,
+  solo una marca de panorama. Lichtkasten la reconoce y calcula la geometría a partir de la
+  distancia focal y la relación de aspecto; se ha comprobado midiendo panoramas reales
+  (desviación de pocos por ciento). El distintivo muestra «≈».
+* **estimados:** panoramas sin ninguno de esos datos, p. ej. de móviles **Samsung** u otras
+  aplicaciones de cámara. Lichtkasten estima el ángulo de visión a partir de la relación de
+  aspecto y la distancia focal; el distintivo muestra entonces «≈». La opción «3D para panoramas
+  sin metadatos» de los ajustes lo controla: *desactivado*, *panoramas reconocibles*
   (predeterminado: nombre de archivo con PANO/Panorama o la marca de panorama de Samsung) o
   *todas las imágenes panorámicas* (relación de aspecto de 2,5 : 1 o más). Si un panorama
   estimado se ve estirado o comprimido, `P` lo muestra plano.
+
+**Tomas en serie** (móviles Pixel recientes, archivos `….MC.jpg`; en la aplicación de cámara
+alemana «Magische Aufnahme»): varias imágenes fijas de una grabación corta. Lichtkasten las
+agrupa: el panel de información (`I`) muestra la serie con botones para saltar entre sus fotos.
 
 **Elegir la mejor foto** (Motion Photos, tecla `B`): tira con todos los fotogramas del vídeo
 motion; la imagen fija original está marcada en amarillo. Tocar/arrastrar elige un fotograma;
@@ -426,12 +434,22 @@ XMP extendido puede contener una segunda imagen en Base64 sin relleno (se ignora
 otras proyecciones escribe en el `UserComment` EXIF, p. ej., `Projection: Cylindrical (1)` y
 `FOV: 230 x 40`. El ángulo de visión es el de antes de recortar: si la relación de aspecto no
 encaja, se usa la dirección más estrecha. Los panoramas de Samsung no contienen ningún ángulo,
-solo una entrada `Panorama_Shot_Info` en el anexo de Samsung (`SEFT`) al final del archivo. Las
-estimaciones suponen una proyección cilíndrica con el horizonte en el centro; la altura de la
-imagen corresponde a aproximadamente el 90 % del ángulo de visión de una sola toma (móvil: lado
-largo, en vertical; cámara: lado corto), calculado a partir de `FocalLengthIn35mmFilm`. Si no
-se conoce un fabricante de cámaras (p. ej. porque los datos EXIF se perdieron al compartir), se
-supone un móvil.
+solo una entrada `Panorama_Shot_Info` en el anexo de Samsung (`SEFT`) al final del archivo.
+
+**Pixel desde el Pixel 8:** en lugar de GPano, los panoramas llevan `GCamera:SpecialTypeID =
+…SpecialType-PANORAMA` en el XMP *extendido*; la `HdrPlusMakernote` cifrada no contiene nada
+aprovechable. Medido frente a una foto normal de la misma escena (comparación de puntos
+característicos, modelo de cámara ajustado): la altura del panorama abarca aproximadamente el
+95 % del ángulo de visión de una toma individual en vertical, y el ángulo crece de forma
+uniforme con el ancho (unos 39 píxeles por grado a resolución completa). Las estimaciones para
+otros panoramas usan el mismo modelo con el horizonte en el centro (móvil: lado largo, en
+vertical; cámara: lado corto), calculado a partir de `FocalLengthIn35mmFilm`; si no se conoce un
+fabricante de cámaras (p. ej. porque los datos EXIF se perdieron al compartir), se supone un
+móvil. Las **tomas en serie** (`.MC.jpg`) son JPEG Ultra HDR cuyo `GCamera:GFileMetadata`
+(protobuf en Base64) contiene un ID de serie (campo 4) y el intervalo de grabación (campo
+5.4.4/5.4.5, tiempo Unix). Su bloque GPS indica `GPSProcessingMethod = MediaMetadataRetriever`
+(imágenes extraídas de un vídeo): solo las coordenadas son reales; la altitud, la dirección y la
+hora GPS son marcadores de posición y se ignoran.
 
 ## API
 

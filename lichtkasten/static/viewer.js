@@ -650,6 +650,14 @@ class Viewer {
     const kinds = { photo: t("Photo"), motion: t("Motion Photo"), pano: it.pano?.photosphere ? "Photo Sphere" : t("Panorama"), wide: t("Wide image"), video: t("Video") };
     row(t("Type"), kinds[it.kind] || it.kind, it.ultrahdr ? " · Ultra HDR" : "", it.motion && it.kind === "pano" ? " · Motion" : "",
       it.pano?.estimated ? " · " + t("geometry estimated") : it.pano?.source === "hugin" ? " · Hugin" : "");
+    if (it.series) {
+      // Pixel-Serienaufnahme (.MC.): alle Fotos derselben Serie in der aktuellen Liste
+      const members = this.items.map((x, i) => [x, i]).filter(([x]) => x.series?.id === it.series.id);
+      row(t("Series"), t("Series shot (MC)"), el("small", {}, " · " + tn(members.length, "{n} photo here", "{n} photos here")),
+        members.length > 1 ? el("div", { class: "i-series" }, ...members.map(([x, i], k) =>
+          el("button", { class: "i-chip" + (x === it ? " active" : ""), title: x.name,
+            onclick: () => this.show(i) }, String(k + 1)))) : null);
+    }
     row(t("File"), el("span", { class: "i-break" }, it.name));
     const dir = it.path.includes("/") ? it.path.slice(0, it.path.lastIndexOf("/")) : "";
     if (dir) row(t("Folder"), el("span", { class: "i-break" }, dir));

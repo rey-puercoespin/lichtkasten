@@ -521,6 +521,9 @@ body.timeline-open .mapview { bottom: var(--tl-h); }
   .menu { position: fixed; top: calc(var(--topbar-h) + 4px); right: 8px; }
 }
 .i-val small.i-warn { color: #b06000; }
+.i-series { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.i-chip { min-width: 30px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.i-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* ================================================================ Größe per Ziehen */
 .resizer { pointer-events: auto !important; position: absolute; z-index: 1001; touch-action: none; display: flex; align-items: center; justify-content: center; }

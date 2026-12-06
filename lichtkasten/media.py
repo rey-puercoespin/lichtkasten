@@ -13,6 +13,13 @@ Breite Bilder ohne Geometrie bekommen zusätzlich ``pano_guess``: eine
 geschätzte Geometrie (zylindrisch). Ob sie in 3D gezeigt wird, entscheidet die
 Oberfläche (Einstellung). ``pano_guess.hint`` = es gibt Hinweise, dass es ein
 Panorama ist (Dateiname PANO_…, Samsung-Panorama-Kennung).
+
+Neuere Pixel-Handys (ab Pixel 8) schreiben bei Panoramen kein GPano mehr,
+sondern nur ``GCamera:SpecialTypeID = …SpecialType-PANORAMA`` im Extended XMP.
+Solche Panoramen gelten als ``pano`` mit einer an echten Aufnahmen
+vermessenen Geometrie (``estimated``). Serienaufnahmen (Dateiname ``.MC.``)
+tragen in ``GCamera:GFileMetadata`` (Protobuf) eine gemeinsame Serien-ID
+und das Aufnahmefenster; sie erscheinen als ``series``.
   video   – eigenständige Videodatei
 
 Ein Motion Photo kann zugleich ein Panorama sein; dann ist ``kind`` =
@@ -21,6 +28,7 @@ Ein Motion Photo kann zugleich ein Panorama sein; dann ist ``kind`` =
 
 from __future__ import annotations
 
+import base64
 import math
 import os
 import re
@@ -289,18 +297,93 @@ def _is_camera(make: str | None, model: str | None) -> bool:
 
 
 def guess_geometry(img_w: int, img_h: int, focal35: float | None, phone: bool, **extra) -> dict | None:
-    """Grobe Schätzung für Panoramen ohne Geometrie-Angaben (zylindrisch).
+    """Schätzung für Panoramen ohne Geometrie-Angaben.
 
-    Die Bildhöhe entspricht ungefähr dem Bildwinkel einer Einzelaufnahme:
+    Gemessen an Pixel-Panoramen (Abgleich mit einem normalen Foto derselben
+    Szene): Die Bildhöhe umfasst etwa 95 % des Bildwinkels einer
+    Einzelaufnahme, und der Winkel wächst gleichmäßig mit der Bildbreite.
     Handy-Panoramen werden hochkant aufgenommen (lange Seite, 36 mm im
     Kleinbildäquivalent), Kamera-Panoramen meist quer (kurze Seite, 24 mm).
-    Beim Zusammensetzen geht oben und unten etwas verloren.
     """
     side = 36 if phone else 24
-    f35 = focal35 if focal35 and 8 <= focal35 <= 400 else (28 if phone else 35)
-    vfov = 2 * math.atan(side / 2 / f35) * 0.9
-    hfov = math.degrees(img_w / img_h * 2 * math.tan(vfov / 2))
-    return strip_geometry("cylindrical", hfov, img_w, img_h, estimated=True, **extra)
+    f35 = focal35 if focal35 and 8 <= focal35 <= 400 else (24 if phone else 35)
+    vfov = math.degrees(2 * math.atan(side / 2 / f35)) * 0.95
+    hfov = vfov * img_w / img_h
+    return strip_geometry("equirectangular", hfov, img_w, img_h, estimated=True, **extra)
+
+
+# ------------------------------------------------------------------ Pixel (ab Pixel 8)
+
+def special_types(ext_xmp: bytes | None) -> set[str]:
+    """``GCamera:SpecialTypeID``-Werte, z. B. {"PANORAMA"} (stehen im Extended XMP)."""
+    if not ext_xmp or b"SpecialType" not in ext_xmp:
+        return set()
+    return {m.decode() for m in re.findall(rb"SpecialType-([A-Z0-9_]+)", ext_xmp)}
+
+
+def _pb_fields(b: bytes):
+    """Minimaler Protobuf-Leser: liefert (Feldnummer, Wert) – Wert ist int oder bytes."""
+    i, n = 0, len(b)
+
+    def varint():
+        nonlocal i
+        r = shift = 0
+        while True:
+            if i >= n:
+                raise ValueError("protobuf: truncated")
+            c = b[i]; i += 1
+            r |= (c & 0x7F) << shift; shift += 7
+            if c < 0x80:
+                return r
+    while i < n:
+        key = varint()
+        f, t = key >> 3, key & 7
+        if t == 0:
+            yield f, varint()
+        elif t == 2:
+            ln = varint()
+            if i + ln > n:
+                raise ValueError("protobuf: truncated")
+            yield f, b[i:i + ln]; i += ln
+        elif t == 5:
+            i += 4
+        elif t == 1:
+            i += 8
+        else:
+            raise ValueError("protobuf: unknown wire type")
+
+
+def _pb_get(b: bytes, *path):
+    """Wert entlang eines Feldpfads, z. B. (5, 4, 4)."""
+    for k, f in enumerate(path):
+        for num, val in _pb_fields(b):
+            if num == f:
+                b = val
+                break
+        else:
+            return None
+        if k < len(path) - 1 and not isinstance(b, bytes):
+            return None
+    return b
+
+
+def series_info(gfile_metadata: str | None) -> dict | None:
+    """Serien-ID und Aufnahmefenster aus ``GCamera:GFileMetadata`` (Pixel, Dateien ``.MC.``)."""
+    if not gfile_metadata:
+        return None
+    try:
+        raw = base64.b64decode(gfile_metadata, validate=False)
+        gid = _pb_get(raw, 4)
+        if not isinstance(gid, bytes) or not 8 <= len(gid) <= 32:
+            return None
+        out = {"id": gid.hex()}
+        for key, fld in (("start", 4), ("end", 5)):
+            ts = _pb_get(raw, 5, 4, fld, 1)
+            if isinstance(ts, int) and 1e9 < ts < 1e10:
+                out[key] = datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
+        return out
+    except (ValueError, TypeError):
+        return None
 
 
 # ------------------------------------------------------------------ Analyse
@@ -360,11 +443,12 @@ def _apply_exif(info: dict, ex: dict) -> None:
 
 
 def _analyze_jpeg(path: str, info: dict) -> None:
-    hdr = jpeg.read_header_path(path)
+    hdr = jpeg.read_header_path(path, want_extended=True)
     info["width"], info["height"] = hdr.width, hdr.height
     ex = exif_mod.parse(hdr.exif)
     _apply_exif(info, ex)
     x = xmp_mod.parse(hdr.xmp)
+    special = special_types(hdr.extended_xmp())
 
     info["kind"] = "photo"
     if x.get("hdrgm:Version") or any(i.get("Semantic") == "GainMap" for i in x.container):
@@ -379,6 +463,10 @@ def _analyze_jpeg(path: str, info: dict) -> None:
     pano = pano_geometry(x, hdr.width, hdr.height)
     if not pano and ex.get("orientation", 1) < 5:
         pano = hugin_geometry(ex.get("comment"), hdr.width, hdr.height)
+    if not pano and "PANORAMA" in special and ex.get("orientation", 1) < 5 \
+            and hdr.width > hdr.height and info["kind"] == "photo":
+        # Pixel ab 8: ausdrücklich als Panorama gekennzeichnet, aber ohne Winkel
+        pano = guess_geometry(hdr.width, hdr.height, ex.get("focal35"), True, source="pixel")
     if not pano and ex.get("orientation", 1) < 5 and info["kind"] == "photo" \
             and hdr.width >= HINT_RATIO * hdr.height:
         # keine Geometrie: Schätzung anbieten (die Oberfläche entscheidet)
@@ -392,6 +480,10 @@ def _analyze_jpeg(path: str, info: dict) -> None:
             phone = samsung or named or not _is_camera(ex.get("make"), ex.get("model"))
             info["pano_guess"] = guess_geometry(hdr.width, hdr.height, ex.get("focal35"), phone,
                                                 hint=hint, source="samsung" if samsung else "name" if named else "wide")
+    if ".MC." in info["name"].upper() or special & {"MAGIC_CAPTURE"}:
+        series = series_info(x.get("GCamera:GFileMetadata"))
+        if series:
+            info["series"] = series
     if pano:
         info["kind"] = "pano"
         info["pano"] = pano

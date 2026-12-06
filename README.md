@@ -11,9 +11,10 @@ special formats of Google Pixel phones, which most viewers show only as plain pi
 * Map of the photos and folders (OpenStreetMap styles, OpenTopoMap, hiking and cycling routes)
 * GPX tracks, timeline, search by place or file name – gallery, map and timeline can filter each other
 * Motion Photos (also with Ultra HDR; HEVC video is transcoded to H.264 automatically)
-* “Pick best shot” from the motion video and export to a folder of your choice
+* “Pick best shot” from the motion video (Top Shot) and export to a folder of your choice
 * Panoramas and Photo Spheres in 3D – even if they cover only a segment of the sphere; also
-  panoramas stitched with Hugin and (estimated) panoramas from other phones such as Samsung
+  panoramas from newer Pixel phones, Hugin and (estimated) from other phones such as Samsung
+* Series shots of newer Pixel phones (`.MC.jpg`) are grouped
 * Data saver mode for access over mobile data/VPN
 * Interface in English, German and Spanish
 
@@ -255,15 +256,23 @@ drag to look around, `P` switches between 3D and flat, `Space` = automatic panni
 
 Which panoramas open in 3D:
 
-* **with exact geometry:** Google Pixel panoramas and Photo Spheres (and everything else with
-  GPano metadata), and panoramas stitched with **Hugin** (equirectangular, cylindrical or
-  Mercator projection – read from the comment Hugin writes into the file).
-* **estimated:** panoramas without such metadata, e.g. from **Samsung** phones, newer **Pixel**
-  phones (since the Pixel 8 the camera app no longer writes GPano) or other camera apps. Lichtkasten estimates the field of view from the aspect ratio and the focal length;
+* **with exact geometry:** panoramas and Photo Spheres of older Pixel phones, e.g. Pixel 6 (and
+  everything else with GPano metadata), and panoramas stitched with **Hugin** (equirectangular,
+  cylindrical or Mercator projection – read from the comment Hugin writes into the file).
+* **newer Pixel phones (since the Pixel 8):** the camera app no longer writes GPano, only a
+  panorama marker. Lichtkasten recognises it and calculates the geometry from the focal length
+  and the aspect ratio; this was measured against real panoramas (deviation a few percent).
+  The badge shows “≈”.
+* **estimated:** panoramas without any such data, e.g. from **Samsung** phones or other camera
+  apps. Lichtkasten estimates the field of view from the aspect ratio and the focal length;
   the badge then shows “≈”. The settings entry “3D for panoramas without metadata” controls this:
   *off*, *recognizable panoramas* (default: file name with PANO/Panorama or the Samsung panorama
   marker) or *all wide images* (aspect ratio of 2.5 : 1 or more). If an estimated panorama looks
   stretched or squashed, `P` shows it flat.
+
+**Series shots** (newer Pixel phones, files `….MC.jpg`; in the German camera app “Magische
+Aufnahme”): several stills taken from one short recording. Lichtkasten groups them – the
+information panel (`I`) shows the series with buttons to jump between its photos.
 
 **Pick best shot** (Motion Photos, key `B`): a film strip with all frames of the motion video;
 the original still is marked yellow. Tap/drag selects a frame, `,`/`.` or `←`/`→` go frame by
@@ -412,11 +421,21 @@ second image as Base64 without padding (ignored).
 projections it writes `Projection: Cylindrical (1)` and `FOV: 230 x 40` into the EXIF
 `UserComment`. The field of view is the value before cropping, so if the aspect ratio does not
 fit, the narrower direction is used. Samsung panoramas carry no angles at all, only an entry
-`Panorama_Shot_Info` in the Samsung trailer (`SEFT`) at the end of the file. Estimates assume a
-cylindrical projection with the horizon in the middle; the height of the picture corresponds to
-roughly 90 % of the field of view of a single shot (phones: long side, upright; cameras: short
-side), calculated from `FocalLengthIn35mmFilm`. Without a known camera maker (e.g. when the EXIF
-data was lost while sharing) a phone is assumed.
+`Panorama_Shot_Info` in the Samsung trailer (`SEFT`) at the end of the file.
+
+**Pixel since the Pixel 8:** panoramas carry `GCamera:SpecialTypeID =
+…SpecialType-PANORAMA` in the *Extended* XMP instead of GPano; the encrypted
+`HdrPlusMakernote` contains nothing usable. Measured against a normal photo of the same scene
+(feature matching, fitted camera model): the panorama height covers about 95 % of the field of
+view of an upright single shot, and the angle grows evenly with the width (about 39 pixels per
+degree at full resolution). Estimates for other panoramas use the same model with the horizon
+in the middle (phones: long side, upright; cameras: short side), calculated from
+`FocalLengthIn35mmFilm`; without a known camera maker (e.g. when the EXIF data was lost while
+sharing) a phone is assumed. **Series shots** (`.MC.jpg`) are Ultra HDR JPEGs whose
+`GCamera:GFileMetadata` (Base64 protobuf) contains a series ID (field 4) and the recording
+window (field 5.4.4/5.4.5, Unix time). Their GPS block says `GPSProcessingMethod =
+MediaMetadataRetriever` (frames taken from a video): only the coordinates are real, altitude,
+direction and GPS time are placeholders and are ignored.
 
 ## API
 

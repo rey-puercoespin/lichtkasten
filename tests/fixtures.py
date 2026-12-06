@@ -115,3 +115,54 @@ def make_wide(path, size=(3000, 840), make="Testhersteller", model="Testkamera",
         sub[0x9286] = b"ASCII\x00\x00\x00" + comment.encode()
     with open(path, "wb") as f:
         f.write(_jpeg(size, exif=exif_data(make=make, model=model, sub=sub)) + trailer)
+
+
+XMP_EXT_SIG = b"http://ns.adobe.com/xmp/extension/\x00"
+GCAM = 'xmlns:GCamera="http://ns.google.com/photos/1.0/camera/"'
+
+
+def _with_ext_xmp(jpeg_bytes: bytes, ext: str, guid: bytes = b"0" * 32) -> bytes:
+    """Extended-XMP-Segment (ein Teil) nach dem SOI-Marker einfügen."""
+    data = ext.encode()
+    payload = XMP_EXT_SIG + guid + struct.pack(">II", len(data), 0) + data
+    seg = b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+    return jpeg_bytes[:2] + seg + jpeg_bytes[2:]
+
+
+def _pb_varint(v: int) -> bytes:
+    out = b""
+    while True:
+        b = v & 0x7F; v >>= 7
+        out += bytes([b | (0x80 if v else 0)])
+        if not v:
+            return out
+
+
+def _pb(field: int, value) -> bytes:
+    if isinstance(value, int):
+        return _pb_varint(field << 3) + _pb_varint(value)
+    return _pb_varint(field << 3 | 2) + _pb_varint(len(value)) + value
+
+
+def make_pixel_pano(path, size=(4200, 1400), focal35=23):
+    """Panorama wie von neueren Pixel-Handys: kein GPano, nur SpecialTypeID im Extended XMP."""
+    std = (f'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF {RDF}><rdf:Description rdf:about="" {GCAM} '
+           'xmlns:xmpNote="http://ns.adobe.com/xmp/note/" xmpNote:HasExtendedXMP="0" '
+           'GCamera:GFileMetadata="SgQIABAB"/></rdf:RDF></x:xmpmeta>')
+    ext = (f'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF {RDF}><rdf:Description rdf:about="" {GCAM}>'
+           '<GCamera:SpecialTypeID><rdf:Bag><rdf:li>com.google.android.apps.camera.gallery.specialtype.'
+           'SpecialType-PANORAMA</rdf:li></rdf:Bag></GCamera:SpecialTypeID></rdf:Description></rdf:RDF></x:xmpmeta>')
+    jpg = _jpeg(size, exif=exif_data(make="Google", model="Pixel", sub={0xA405: focal35}))
+    with open(path, "wb") as f:
+        f.write(_with_ext_xmp(_with_xmp(jpg, std), ext))
+
+
+def make_series_shot(path, group: bytes, start=1577880000, end=1577880004):
+    """Serienaufnahme (.MC.): Serien-ID und Aufnahmefenster in GCamera:GFileMetadata (Protobuf)."""
+    import base64
+    window = _pb(2, 3) + _pb(4, _pb(1, start) + _pb(2, 5)) + _pb(5, _pb(1, end))
+    meta = _pb(4, group) + _pb(5, _pb(4, window)) + _pb(9, _pb(1, 0) + _pb(2, 1))
+    std = (f'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF {RDF}><rdf:Description rdf:about="" {GCAM} '
+           f'GCamera:GFileMetadata="{base64.b64encode(meta).decode()}"/></rdf:RDF></x:xmpmeta>')
+    with open(path, "wb") as f:
+        f.write(_with_xmp(_jpeg((800, 600), exif=exif_data(make="Google", model="Pixel")), std))
