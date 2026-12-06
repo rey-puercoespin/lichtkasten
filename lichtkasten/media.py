@@ -275,6 +275,19 @@ def _samsung_panorama(path: str, size: int) -> bool:
     return b"Panorama_Shot_Info" in tail
 
 
+_CAMERA_MAKERS = re.compile(r"(canon|nikon|fujifilm|olympus|om digital|panasonic|pentax|ricoh|leica"
+                            r"|sigma|hasselblad|minolta|konica|kodak|casio|gopro|dji|sony)")
+
+
+def _is_camera(make: str | None, model: str | None) -> bool:
+    """Bekannter Kamerahersteller? Ohne Angabe gilt: Handy (heute der Normalfall)."""
+    m = (make or "").strip().lower()
+    if not _CAMERA_MAKERS.match(m):
+        return False
+    # Sony baut auch Handys (Xperia)
+    return not (m.startswith("sony") and re.match(r"(XQ-|SO-|SOG|SOV|[A-Z]\d{4}$)", model or ""))
+
+
 def guess_geometry(img_w: int, img_h: int, focal35: float | None, phone: bool, **extra) -> dict | None:
     """Grobe Schätzung für Panoramen ohne Geometrie-Angaben (zylindrisch).
 
@@ -376,8 +389,7 @@ def _analyze_jpeg(path: str, info: dict) -> None:
         hugin = (ex.get("software") or "").lower().startswith("hugin")
         hint = samsung or named or gpano or hugin
         if hint or hdr.width >= WIDE_RATIO * hdr.height:
-            phone = samsung or named or bool(re.match(r"(samsung|google|apple|huawei|xiaomi|oneplus|motorola|sony|lg|oppo|honor|nokia)",
-                                                     (ex.get("make") or "").lower()))
+            phone = samsung or named or not _is_camera(ex.get("make"), ex.get("model"))
             info["pano_guess"] = guess_geometry(hdr.width, hdr.height, ex.get("focal35"), phone,
                                                 hint=hint, source="samsung" if samsung else "name" if named else "wide")
     if pano:

@@ -262,7 +262,8 @@ Welche Panoramen in 3D öffnen:
 * **mit genauer Geometrie:** Panoramen und Photo Spheres von Google Pixel (und alles andere mit
   GPano-Metadaten) sowie mit **Hugin** zusammengesetzte Panoramen (equirektangulare,
   zylindrische oder Mercator-Projektion – aus dem Kommentar, den Hugin in die Datei schreibt).
-* **geschätzt:** Panoramen ohne solche Angaben, z. B. von **Samsung**-Handys oder anderen
+* **geschätzt:** Panoramen ohne solche Angaben, z. B. von **Samsung**-Handys, neueren
+  **Pixel**-Handys (seit dem Pixel 8 schreibt die Kamera-App kein GPano mehr) oder anderen
   Kamera-Apps. Lichtkasten schätzt den Bildwinkel aus Seitenverhältnis und Brennweite; das
   Symbol zeigt dann „≈“. Der Eintrag „3D für Panoramen ohne Metadaten“ in den Einstellungen
   steuert das: *aus*, *erkennbare Panoramen* (Voreinstellung: Dateiname mit PANO/Panorama oder
@@ -424,7 +425,8 @@ wird die knappere Richtung verwendet. Samsung-Panoramen enthalten gar keine Wink
 Eintrag `Panorama_Shot_Info` im Samsung-Anhang (`SEFT`) am Dateiende. Schätzungen nehmen eine
 zylindrische Projektion mit Horizont in der Mitte an; die Bildhöhe entspricht etwa 90 % des
 Bildwinkels einer Einzelaufnahme (Handy: lange Seite, hochkant; Kamera: kurze Seite),
-berechnet aus `FocalLengthIn35mmFilm`.
+berechnet aus `FocalLengthIn35mmFilm`. Ohne bekannten Kamerahersteller (z. B. wenn die
+EXIF-Daten beim Teilen verloren gingen) wird ein Handy angenommen.
 
 ## API
 

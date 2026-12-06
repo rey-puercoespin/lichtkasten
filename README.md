@@ -258,8 +258,8 @@ Which panoramas open in 3D:
 * **with exact geometry:** Google Pixel panoramas and Photo Spheres (and everything else with
   GPano metadata), and panoramas stitched with **Hugin** (equirectangular, cylindrical or
   Mercator projection – read from the comment Hugin writes into the file).
-* **estimated:** panoramas without such metadata, e.g. from **Samsung** phones or other camera
-  apps. Lichtkasten estimates the field of view from the aspect ratio and the focal length;
+* **estimated:** panoramas without such metadata, e.g. from **Samsung** phones, newer **Pixel**
+  phones (since the Pixel 8 the camera app no longer writes GPano) or other camera apps. Lichtkasten estimates the field of view from the aspect ratio and the focal length;
   the badge then shows “≈”. The settings entry “3D for panoramas without metadata” controls this:
   *off*, *recognizable panoramas* (default: file name with PANO/Panorama or the Samsung panorama
   marker) or *all wide images* (aspect ratio of 2.5 : 1 or more). If an estimated panorama looks
@@ -415,7 +415,8 @@ fit, the narrower direction is used. Samsung panoramas carry no angles at all, o
 `Panorama_Shot_Info` in the Samsung trailer (`SEFT`) at the end of the file. Estimates assume a
 cylindrical projection with the horizon in the middle; the height of the picture corresponds to
 roughly 90 % of the field of view of a single shot (phones: long side, upright; cameras: short
-side), calculated from `FocalLengthIn35mmFilm`.
+side), calculated from `FocalLengthIn35mmFilm`. Without a known camera maker (e.g. when the EXIF
+data was lost while sharing) a phone is assumed.
 
 ## API
 

@@ -166,6 +166,18 @@ class TestPanoramaOhneGPano(unittest.TestCase):
         self.assertTrue(g["hint"])
         self.assertTrue(200 < g["hfov"] < 260, g["hfov"])
 
+    def test_ohne_hersteller(self):
+        # Metadaten beim Teilen verloren: wie ein Handy schätzen, nicht wie eine Kamera
+        p = os.path.join(self.tmp, "4456.jpg")
+        with open(p, "wb") as f:
+            f.write(fixtures._jpeg((2576, 859)))
+        g = media.analyze(p)["pano_guess"]
+        self.assertFalse(g["hint"])
+        self.assertTrue(180 < g["hfov"] < 230, g["hfov"])
+        self.assertTrue(media._is_camera("Canon", "Canon PowerShot SX260 HS"))
+        self.assertFalse(media._is_camera("Sony", "XQ-DQ54"))
+        self.assertFalse(media._is_camera("Google", "Pixel 11"))
+
     def test_nur_breit(self):
         i = self.analyze("strand.jpg", size=(3000, 900))
         self.assertFalse(i["pano_guess"]["hint"])

@@ -262,7 +262,8 @@ Qué panoramas se abren en 3D:
 * **con geometría exacta:** panoramas y Photo Spheres de Google Pixel (y todo lo que tenga
   metadatos GPano), así como panoramas unidos con **Hugin** (proyección equirrectangular,
   cilíndrica o Mercator, leída del comentario que Hugin escribe en el archivo).
-* **estimados:** panoramas sin esos datos, p. ej. de móviles **Samsung** u otras aplicaciones
+* **estimados:** panoramas sin esos datos, p. ej. de móviles **Samsung**, móviles **Pixel**
+  recientes (desde el Pixel 8 la aplicación de cámara ya no escribe GPano) u otras aplicaciones
   de cámara. Lichtkasten estima el ángulo de visión a partir de la relación de aspecto y la
   distancia focal; el distintivo muestra entonces «≈». La opción «3D para panoramas sin
   metadatos» de los ajustes lo controla: *desactivado*, *panoramas reconocibles*
@@ -428,7 +429,9 @@ encaja, se usa la dirección más estrecha. Los panoramas de Samsung no contiene
 solo una entrada `Panorama_Shot_Info` en el anexo de Samsung (`SEFT`) al final del archivo. Las
 estimaciones suponen una proyección cilíndrica con el horizonte en el centro; la altura de la
 imagen corresponde a aproximadamente el 90 % del ángulo de visión de una sola toma (móvil: lado
-largo, en vertical; cámara: lado corto), calculado a partir de `FocalLengthIn35mmFilm`.
+largo, en vertical; cámara: lado corto), calculado a partir de `FocalLengthIn35mmFilm`. Si no
+se conoce un fabricante de cámaras (p. ej. porque los datos EXIF se perdieron al compartir), se
+supone un móvil.
 
 ## API
 
